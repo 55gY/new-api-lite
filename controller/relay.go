@@ -58,8 +58,14 @@ func geminiRelayHandler(c *gin.Context, info *relaycommon.RelayInfo) *types.NewA
 	return err
 }
 
-func Relay(c *gin.Context, relayFormat types.RelayFormat) {
+// newSensitiveWordsError 命中敏感词时的拒绝错误：400 + request_rejected。
+// 命中敏感词是客户端请求本身的问题，不应再按 500（服务端错误）返回。
+// 触发词只写服务端日志，不放进返回给客户端的错误里。
+func newSensitiveWordsError() *types.NewAPIError {
+	return types.NewErrorWithStatusCode(errors.New("sensitive words detected"), types.ErrorCodeRequestRejected, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+}
 
+func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	requestId := c.GetString(common.RequestIdKey)
 	//group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 	//originalModel := common.GetContextKeyString(c, constant.ContextKeyOriginalModel)
@@ -156,7 +162,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		contains, words := service.CheckSensitiveText(meta.CombineText)
 		if contains {
 			logger.LogWarn(c, fmt.Sprintf("user sensitive words detected: %s", strings.Join(words, ", ")))
-			newAPIError = types.NewError(err, types.ErrorCodeSensitiveWordsDetected)
+			newAPIError = newSensitiveWordsError()
 			return
 		}
 	}

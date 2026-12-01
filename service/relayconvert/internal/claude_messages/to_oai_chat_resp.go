@@ -182,6 +182,7 @@ func UsageFromClaudeAPIUsage(usage *dto.ClaudeUsage) *dto.Usage {
 	semanticUsage.PromptTokensDetails.CachedCreationTokens = usage.CacheCreationInputTokens
 	semanticUsage.ClaudeCacheCreation5mTokens = usage.GetCacheCreation5mTokens()
 	semanticUsage.ClaudeCacheCreation1hTokens = usage.GetCacheCreation1hTokens()
+	semanticUsage.CompletionTokenDetails.ReasoningTokens = usage.GetThinkingTokens()
 	return UsageFromClaudeUsage(semanticUsage)
 }
 

@@ -34,3 +34,31 @@ func TestAcquireLogExportLock(t *testing.T) {
 	require.True(t, ok4, "释放后应可再次获取")
 	release4()
 }
+
+// RDB=nil + RedisEnabled=true 时导出锁应回落到内存锁，不得 panic；
+// 语义与 Redis 未启用时一致：同一用户互斥，不同用户互不干扰。
+func TestAcquireLogExportLockNilRedis(t *testing.T) {
+	prev := common.RedisEnabled
+	prevRDB := common.RDB
+	common.RedisEnabled = true
+	common.RDB = nil
+	t.Cleanup(func() {
+		common.RedisEnabled = prev
+		common.RDB = prevRDB
+	})
+
+	release, ok, err := AcquireLogExportLock(71)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.NotNil(t, release)
+
+	_, ok2, err := AcquireLogExportLock(71)
+	require.NoError(t, err)
+	require.False(t, ok2, "同一用户第二个导出必须被拒绝")
+
+	release()
+	release3, ok3, err := AcquireLogExportLock(71)
+	require.NoError(t, err)
+	require.True(t, ok3, "释放后应可再次获取")
+	release3()
+}

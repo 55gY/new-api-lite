@@ -315,7 +315,7 @@ func HardDeleteUserById(id int) error {
 // 令牌缓存（令牌 key 须在删库前收集，否则查不到）。
 func hardDeleteUserById(id int) error {
 	var tokenKeys []string
-	if common.RedisEnabled {
+	if common.RedisAvailable() {
 		var tokens []Token
 		if err := DB.Unscoped().Select("id", commonKeyCol).Where("user_id = ?", id).Find(&tokens).Error; err == nil {
 			for _, t := range tokens {
@@ -346,7 +346,7 @@ func hardDeleteUserById(id int) error {
 	if err != nil {
 		return err
 	}
-	if common.RedisEnabled {
+	if common.RedisAvailable() {
 		_ = invalidateUserCache(id)
 		for _, key := range tokenKeys {
 			_ = cacheDeleteToken(key)
@@ -607,7 +607,7 @@ func GetUserGroup(id int, fromDB bool) (group string, err error) {
 			})
 		}
 	}()
-	if !fromDB && common.RedisEnabled {
+	if !fromDB && common.RedisAvailable() {
 		group, err := getUserGroupCache(id)
 		if err == nil {
 			return group, nil
@@ -636,7 +636,7 @@ func GetUserSetting(id int, fromDB bool) (settingMap dto.UserSetting, err error)
 			})
 		}
 	}()
-	if !fromDB && common.RedisEnabled {
+	if !fromDB && common.RedisAvailable() {
 		setting, err := getUserSettingCache(id)
 		if err == nil {
 			return setting, nil
@@ -704,7 +704,7 @@ func GetUsernameById(id int, fromDB bool) (username string, err error) {
 			})
 		}
 	}()
-	if !fromDB && common.RedisEnabled {
+	if !fromDB && common.RedisAvailable() {
 		username, err := getUserNameCache(id)
 		if err == nil {
 			return username, nil

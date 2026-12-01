@@ -16,11 +16,26 @@ import (
 )
 
 const (
-	LangZhCN    = "zh-CN"
-	LangZhTW    = "zh-TW"
-	LangEn      = "en"
-	DefaultLang = LangEn // Fallback to English if language not supported
+	LangZhCN = "zh-CN"
+	LangZhTW = "zh-TW"
+	LangEn   = "en"
 )
+
+// DefaultLang 是无用户语言偏好、无 Accept-Language 时的回退语言，默认英语；
+// 可由 DEFAULT_LANGUAGE 环境变量改写（上游 rc.43 #7712 的同名变量），
+// 仅接受已支持的语言（zh-CN/zh-TW/en），不支持的值保持英语。
+var DefaultLang = LangEn
+
+// SetDefaultLang 在启动时按 DEFAULT_LANGUAGE 设置回退语言；不支持的值不生效。
+func SetDefaultLang(lang string) {
+	normalized := normalizeLang(lang)
+	for _, supported := range SupportedLanguages() {
+		if normalized == supported {
+			DefaultLang = normalized
+			return
+		}
+	}
+}
 
 //go:embed locales/*.yaml
 var localeFS embed.FS
@@ -56,6 +71,9 @@ func Init() error {
 
 		// Set the TranslateMessage function in common package
 		common.TranslateMessage = T
+
+		// DEFAULT_LANGUAGE（上游 rc.43 #7712）：未登录/无语言偏好时的回退语言。
+		SetDefaultLang(common.GetEnvOrDefaultString("DEFAULT_LANGUAGE", ""))
 	})
 	return initErr
 }

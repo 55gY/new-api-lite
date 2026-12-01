@@ -32,7 +32,7 @@ var logExportLocks sync.Map
 // otherwise release must be called when the export ends.
 // Mirrors upstream rc.44 #7774 (service/log_export.go).
 func AcquireLogExportLock(userId int) (release func(), ok bool, err error) {
-	if !common.RedisEnabled {
+	if !common.RedisAvailable() {
 		if _, running := logExportLocks.LoadOrStore(userId, struct{}{}); running {
 			return nil, false, nil
 		}

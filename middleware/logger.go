@@ -20,6 +20,7 @@ func RouteTag(tag string) gin.HandlerFunc {
 
 func SetUpLogger(server *gin.Engine) {
 	server.Use(gin.LoggerWithConfig(gin.LoggerConfig{
+		Output: common.LogWriter,
 		Formatter: func(param gin.LogFormatterParams) string {
 			var requestID string
 			if param.Keys != nil {

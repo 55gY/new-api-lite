@@ -39,6 +39,7 @@ type ErrorCode string
 const (
 	ErrorCodeInvalidRequest          ErrorCode = "invalid_request"
 	ErrorCodeSensitiveWordsDetected  ErrorCode = "sensitive_words_detected"
+	ErrorCodeRequestRejected         ErrorCode = "request_rejected"
 	ErrorCodePolicyViolationGrokCSAM ErrorCode = "policy_violation.grok.csam"
 
 	// new api error

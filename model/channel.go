@@ -401,7 +401,14 @@ func BatchInsertChannels(channels []Channel) error {
 		}
 	}()
 
-	for _, chunk := range lo.Chunk(channels, 50) {
+	// 按下标切片分块：chunk 与 channels 共享底层数组，GORM 回填的自增 Id
+	// 能回到调用方（创建渠道接口需返回新 Id，lo.Chunk 会复制元素导致 Id 丢不回来）。
+	for start := 0; start < len(channels); start += 50 {
+		end := start + 50
+		if end > len(channels) {
+			end = len(channels)
+		}
+		chunk := channels[start:end]
 		if err := tx.Create(&chunk).Error; err != nil {
 			tx.Rollback()
 			return err

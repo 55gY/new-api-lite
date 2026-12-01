@@ -48,14 +48,17 @@ func startCleanupTask() {
 // CheckNotificationLimit checks if the user has exceeded their notification limit
 // Returns true if the user can send notification, false if limit exceeded
 func CheckNotificationLimit(userId int, notifyType string) (bool, error) {
-	if common.RedisEnabled {
+	if common.RedisAvailable() {
 		return checkRedisLimit(userId, notifyType)
 	}
 	return checkMemoryLimit(userId, notifyType)
 }
 
 func checkRedisLimit(userId int, notifyType string) (bool, error) {
-	key := fmt.Sprintf("notify_limit:%d:%s:%s", userId, notifyType, time.Now().Format("2006010215"))
+	// 键里不带小时桶：窗口由配置的 NOTIFICATION_LIMIT_DURATION_MINUTE
+	//（RedisSet 的 TTL）决定，而不是按整点重置（上游 rc.46 #7877 同款修复）。
+	// INCR 会保留首次写入的 TTL，窗口内计数累加、到期后新窗口重新计数。
+	key := fmt.Sprintf("notify_limit:%d:%s", userId, notifyType)
 
 	// Get current count
 	count, err := common.RedisGet(key)
@@ -90,7 +93,9 @@ func checkMemoryLimit(userId int, notifyType string) (bool, error) {
 	// Ensure cleanup task is started
 	cleanupOnce.Do(startCleanupTask)
 
-	key := fmt.Sprintf("%d:%s:%s", userId, notifyType, time.Now().Format("2006010215"))
+	// 键里不带小时桶：窗口由条目 Timestamp + 配置时长决定，到期后下一
+	// 次调用开启新窗口，而不是按整点重置（上游 rc.46 #7877 同款修复）。
+	key := fmt.Sprintf("%d:%s", userId, notifyType)
 	now := time.Now()
 
 	// Get current limit count or initialize new one

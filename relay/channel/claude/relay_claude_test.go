@@ -433,3 +433,83 @@ func TestRequestOpenAI2ClaudeMessage_PreservesBigIntegerToolArguments(t *testing
 	// 超过 2^53 的整数经过转换后必须原样保留，不能变成 9007199254740992。
 	require.Contains(t, string(data), "9007199254740993")
 }
+
+// R14（上游 rc.52 #8431 的用量口径部分）：thinking_tokens 记为推理 token，
+// 以 output_tokens 为上限；不带 breakdown 时保持旧值。
+func TestClaudeUsageGetThinkingTokens(t *testing.T) {
+	cases := []struct {
+		name     string
+		usage    *dto.ClaudeUsage
+		expected int
+	}{
+		{"正常", &dto.ClaudeUsage{OutputTokens: 100, OutputTokensDetails: &dto.ClaudeOutputTokensDetails{ThinkingTokens: 50}}, 50},
+		{"超过 output_tokens 时截断", &dto.ClaudeUsage{OutputTokens: 100, OutputTokensDetails: &dto.ClaudeOutputTokensDetails{ThinkingTokens: 150}}, 100},
+		{"无 breakdown 为 0", &dto.ClaudeUsage{OutputTokens: 100}, 0},
+		{"负数钳制为 0", &dto.ClaudeUsage{OutputTokens: 100, OutputTokensDetails: &dto.ClaudeOutputTokensDetails{ThinkingTokens: -5}}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.expected, tc.usage.GetThinkingTokens())
+		})
+	}
+	var nilUsage *dto.ClaudeUsage
+	require.Equal(t, 0, nilUsage.GetThinkingTokens())
+}
+
+func TestFormatClaudeResponseInfo_MessageStart_ThinkingTokens(t *testing.T) {
+	claudeInfo := &ClaudeResponseInfo{Usage: &dto.Usage{}}
+	claudeResponse := &dto.ClaudeResponse{
+		Type: "message_start",
+		Message: &dto.ClaudeMediaMessage{
+			Id:    "msg_123",
+			Model: "claude-3-5-sonnet",
+			Usage: &dto.ClaudeUsage{
+				InputTokens:         100,
+				OutputTokens:        100,
+				OutputTokensDetails: &dto.ClaudeOutputTokensDetails{ThinkingTokens: 50},
+			},
+		},
+	}
+
+	ok := FormatClaudeResponseInfo(claudeResponse, nil, claudeInfo)
+	require.True(t, ok)
+	require.Equal(t, 50, claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens)
+}
+
+func TestFormatClaudeResponseInfo_MessageDelta_ThinkingTokens(t *testing.T) {
+	// message_start 先积累：output 100 + thinking 50
+	claudeInfo := &ClaudeResponseInfo{
+		Usage: &dto.Usage{
+			PromptTokens:     100,
+			CompletionTokens: 100,
+			CompletionTokenDetails: dto.OutputTokenDetails{
+				ReasoningTokens: 50,
+			},
+		},
+	}
+
+	// delta 带 thinking 200（> output 100）时截断为 100
+	claudeResponse := &dto.ClaudeResponse{
+		Type: "message_delta",
+		Usage: &dto.ClaudeUsage{
+			InputTokens:         100,
+			OutputTokens:        100,
+			OutputTokensDetails: &dto.ClaudeOutputTokensDetails{ThinkingTokens: 200},
+		},
+	}
+	ok := FormatClaudeResponseInfo(claudeResponse, nil, claudeInfo)
+	require.True(t, ok)
+	require.Equal(t, 100, claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens)
+
+	// delta 不带 breakdown 时保持旧值
+	claudeResponseNoDetails := &dto.ClaudeResponse{
+		Type: "message_delta",
+		Usage: &dto.ClaudeUsage{
+			InputTokens:  100,
+			OutputTokens: 120,
+		},
+	}
+	ok = FormatClaudeResponseInfo(claudeResponseNoDetails, nil, claudeInfo)
+	require.True(t, ok)
+	require.Equal(t, 100, claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens)
+}

@@ -118,17 +118,60 @@ func (t *TwoFA) ResetFailedAttempts() error {
 	return t.Update()
 }
 
-// IncrementFailedAttempts 增加失败尝试次数
+// IncrementFailedAttempts 增加失败尝试次数。
+// 上一次锁定已过期时，这次失败开启一个新窗口（计数从 1 重新开始），
+// 而不是沿用锁满的旧计数导致下一次失败立即重新锁定。
+// 更新用 CAS 条件（id + 当前失败次数 + 锁定已过期）加最多 5 次重试，
+// 避免并发失败互相覆盖计数。
 func (t *TwoFA) IncrementFailedAttempts() error {
-	t.FailedAttempts++
-
-	// 检查是否需要锁定
-	if t.FailedAttempts >= common.MaxFailAttempts {
-		lockUntil := time.Now().Add(time.Duration(common.LockoutDuration) * time.Second)
-		t.LockedUntil = &lockUntil
+	if t.Id == 0 {
+		return errors.New("2FA记录ID不能为空")
 	}
 
-	return t.Update()
+	const maxUpdateRetries = 5
+	for range maxUpdateRetries {
+		var current TwoFA
+		if err := DB.Select("id", "failed_attempts", "locked_until").First(&current, t.Id).Error; err != nil {
+			return err
+		}
+
+		now := time.Now()
+		if current.LockedUntil != nil && now.Before(*current.LockedUntil) {
+			t.FailedAttempts = current.FailedAttempts
+			t.LockedUntil = current.LockedUntil
+			return nil
+		}
+
+		nextFailedAttempts := current.FailedAttempts + 1
+		nextLockedUntil := current.LockedUntil
+		if current.LockedUntil != nil {
+			// 上一次锁定已过期，这次失败开启新窗口。
+			nextFailedAttempts = 1
+			nextLockedUntil = nil
+		}
+		if nextFailedAttempts >= common.MaxFailAttempts {
+			lockUntil := now.Add(time.Duration(common.LockoutDuration) * time.Second)
+			nextLockedUntil = &lockUntil
+		}
+
+		result := DB.Model(&TwoFA{}).
+			Where("id = ? AND failed_attempts = ? AND (locked_until IS NULL OR locked_until <= ?)", current.Id, current.FailedAttempts, now).
+			Updates(map[string]any{
+				"failed_attempts": nextFailedAttempts,
+				"locked_until":    nextLockedUntil,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			continue
+		}
+
+		t.FailedAttempts = nextFailedAttempts
+		t.LockedUntil = nextLockedUntil
+		return nil
+	}
+	return errors.New("2FA失败计数并发更新冲突，请重试")
 }
 
 // IsLocked 检查账户是否被锁定

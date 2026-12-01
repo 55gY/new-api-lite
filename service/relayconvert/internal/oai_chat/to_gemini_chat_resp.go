@@ -5,6 +5,22 @@ import (
 	"github.com/55gY/new-api-lite/dto"
 )
 
+// geminiCachedContentTokenCount 返回 prompt 里已计入的缓存命中 token 数：
+// chat 用量把它放在 PromptTokensDetails，流式归一化后的用量放在
+// InputTokensDetails（上游 rc.52 #8333 同款取数口径）。
+func geminiCachedContentTokenCount(usage *dto.Usage) int {
+	if usage == nil {
+		return 0
+	}
+	if usage.PromptTokensDetails.CachedTokens > 0 {
+		return usage.PromptTokensDetails.CachedTokens
+	}
+	if usage.InputTokensDetails != nil && usage.InputTokensDetails.CachedTokens > 0 {
+		return usage.InputTokensDetails.CachedTokens
+	}
+	return 0
+}
+
 // ResponseOpenAI2Gemini 将 OpenAI 响应转换为 Gemini 格式
 func ResponseOpenAI2Gemini(openAIResponse *dto.OpenAITextResponse) *dto.GeminiChatResponse {
 	totalTokens := openAIResponse.TotalTokens
@@ -15,10 +31,11 @@ func ResponseOpenAI2Gemini(openAIResponse *dto.OpenAITextResponse) *dto.GeminiCh
 		Candidates:       make([]dto.GeminiChatCandidate, 0, len(openAIResponse.Choices)),
 		HasUsageMetadata: true,
 		UsageMetadata: dto.GeminiUsageMetadata{
-			PromptTokenCount:     openAIResponse.PromptTokens,
-			CandidatesTokenCount: openAIResponse.CompletionTokens,
-			TotalTokenCount:      totalTokens,
-			ProviderUsage:        openAIProviderUsageFromUsage(&openAIResponse.Usage),
+			PromptTokenCount:        openAIResponse.PromptTokens,
+			CandidatesTokenCount:    openAIResponse.CompletionTokens,
+			TotalTokenCount:         totalTokens,
+			CachedContentTokenCount: geminiCachedContentTokenCount(&openAIResponse.Usage),
+			ProviderUsage:           openAIProviderUsageFromUsage(&openAIResponse.Usage),
 		},
 	}
 	if metadata, ok := geminiUsageMetadataFromOpenAIUsage(&openAIResponse.Usage); ok {
@@ -122,6 +139,7 @@ func StreamResponseOpenAI2Gemini(openAIResponse *dto.ChatCompletionsStreamRespon
 		geminiResponse.UsageMetadata.PromptTokenCount = openAIResponse.Usage.PromptTokens
 		geminiResponse.UsageMetadata.CandidatesTokenCount = openAIResponse.Usage.CompletionTokens
 		geminiResponse.UsageMetadata.TotalTokenCount = openAIResponse.Usage.TotalTokens
+		geminiResponse.UsageMetadata.CachedContentTokenCount = geminiCachedContentTokenCount(openAIResponse.Usage)
 		geminiResponse.UsageMetadata.ProviderUsage = openAIProviderUsageFromUsage(openAIResponse.Usage)
 		if metadata, ok := geminiUsageMetadataFromOpenAIUsage(openAIResponse.Usage); ok {
 			geminiResponse.UsageMetadata = metadata
