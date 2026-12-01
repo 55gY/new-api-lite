@@ -21,12 +21,14 @@ import (
 	"github.com/55gY/new-api-lite/relay/channel/mistral"
 	"github.com/55gY/new-api-lite/relay/channel/mokaai"
 	"github.com/55gY/new-api-lite/relay/channel/moonshot"
+	"github.com/55gY/new-api-lite/relay/channel/newapi"
 	"github.com/55gY/new-api-lite/relay/channel/ollama"
 	"github.com/55gY/new-api-lite/relay/channel/openai"
 	"github.com/55gY/new-api-lite/relay/channel/palm"
 	"github.com/55gY/new-api-lite/relay/channel/perplexity"
 	"github.com/55gY/new-api-lite/relay/channel/replicate"
 	"github.com/55gY/new-api-lite/relay/channel/siliconflow"
+	"github.com/55gY/new-api-lite/relay/channel/sub2api"
 	"github.com/55gY/new-api-lite/relay/channel/submodel"
 	"github.com/55gY/new-api-lite/relay/channel/tencent"
 	"github.com/55gY/new-api-lite/relay/channel/vertex"
@@ -107,6 +109,10 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &replicate.Adaptor{}
 	case constant.APITypeCodex:
 		return &codex.Adaptor{}
+	case constant.APITypeNewAPI:
+		return &newapi.Adaptor{}
+	case constant.APITypeSub2API:
+		return &sub2api.Adaptor{}
 	}
 	return nil
 }

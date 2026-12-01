@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -22,6 +23,14 @@ type BodyStorage interface {
 	IsDisk() bool
 	// NewReader returns an independent reader positioned at the beginning of
 	// the stored payload. Closing the returned reader never closes the storage.
+	NewReader() (io.ReadCloser, error)
+}
+
+// ReplayableBody is an outbound request body that can report its byte size and
+// create independent readers for transport-level retries.
+type ReplayableBody interface {
+	io.Reader
+	Size() int64
 	NewReader() (io.ReadCloser, error)
 }
 
@@ -331,10 +340,69 @@ func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes
 	return storage, nil
 }
 
-// ReaderOnly wraps an io.Reader to hide io.Closer, preventing http.NewRequest
-// from type-asserting io.ReadCloser and closing the underlying BodyStorage.
-func ReaderOnly(r io.Reader) io.Reader {
-	return struct{ io.Reader }{r}
+// replayableBodyReader is the body of one outbound request. It reads through a
+// cursor of its own, opened on the first Read: the shared storage cursor would
+// let a transport still writing an earlier attempt, or any GetBodyStorage seek,
+// move the position of this one. EOF and Close release only that cursor.
+type replayableBodyReader struct {
+	storage BodyStorage
+	mu      sync.Mutex
+	cursor  io.ReadCloser
+	ended   bool
+	closed  bool
+}
+
+func (r *replayableBodyReader) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return 0, http.ErrBodyReadAfterClose
+	}
+	if r.ended {
+		return 0, io.EOF
+	}
+	if r.cursor == nil {
+		cursor, err := r.storage.NewReader()
+		if err != nil {
+			return 0, err
+		}
+		r.cursor = cursor
+	}
+	n, err := r.cursor.Read(p)
+	if err == io.EOF {
+		r.ended = true
+		_ = r.cursor.Close()
+		r.cursor = nil
+	}
+	return n, err
+}
+
+// Close releases this request's cursor. The storage stays open for GetBody
+// replays and is closed by its owner.
+func (r *replayableBodyReader) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.closed = true
+	if r.cursor == nil {
+		return nil
+	}
+	err := r.cursor.Close()
+	r.cursor = nil
+	return err
+}
+
+func (r *replayableBodyReader) Size() int64 {
+	return r.storage.Size()
+}
+
+func (r *replayableBodyReader) NewReader() (io.ReadCloser, error) {
+	return r.storage.NewReader()
+}
+
+// NewReplayableBodyReader returns a request body over storage with its own
+// cursor. Closing the body, as net/http does, never closes the storage.
+func NewReplayableBodyReader(storage BodyStorage) ReplayableBody {
+	return &replayableBodyReader{storage: storage}
 }
 
 // CleanupOldCacheFiles 清理旧的缓存文件（用于启动时清理残留）

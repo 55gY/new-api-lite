@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/55gY/new-api-lite/common"
@@ -63,6 +64,22 @@ func (rl *RedisLimiter) Allow(ctx context.Context, key string, opts ...Option) (
 	).Int()
 
 	if err != nil {
+		// Redis 被 FLUSHALL/FLUSHDB 后脚本缓存失效，EvalSha 报 NOSCRIPT。
+		// 此时用 Eval 直接带脚本重放一次即可恢复，无需重启或重新预加载。
+		if strings.HasPrefix(err.Error(), "NOSCRIPT ") {
+			result, err := rl.client.Eval(
+				ctx,
+				rateLimitScript,
+				[]string{key},
+				config.Requested,
+				config.Rate,
+				config.Capacity,
+			).Int()
+			if err != nil {
+				return false, fmt.Errorf("rate limit failed: %w", err)
+			}
+			return result == 1, nil
+		}
 		return false, fmt.Errorf("rate limit failed: %w", err)
 	}
 	return result == 1, nil

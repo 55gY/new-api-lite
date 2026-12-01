@@ -55,6 +55,9 @@ const (
 	ChannelTypeSora           = 55
 	ChannelTypeReplicate      = 56
 	ChannelTypeCodex          = 57
+	ChannelTypeAdvancedCustom = 58 // 保留编号（与上游一致）；C1 未移植，无适配器
+	ChannelTypeSub2API        = 59
+	ChannelTypeNewAPI         = 60
 	ChannelTypeDummy          // this one is only for count, do not add any channel after this
 
 )
@@ -118,6 +121,9 @@ var ChannelBaseURLs = []string{
 	"https://api.openai.com",                    //55
 	"https://api.replicate.com",                 //56
 	"https://chatgpt.com",                       //57
+	"",                                          //58 AdvancedCustom（保留编号，无适配器）
+	"",                                          //59 Sub2API（上游地址由用户填写）
+	"",                                          //60 NewAPI（上游地址由用户填写）
 }
 
 var ChannelTypeNames = map[int]string{
@@ -175,6 +181,9 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeSora:           "Sora",
 	ChannelTypeReplicate:      "Replicate",
 	ChannelTypeCodex:          "Codex",
+	ChannelTypeAdvancedCustom: "AdvancedCustom",
+	ChannelTypeSub2API:        "Sub2API",
+	ChannelTypeNewAPI:         "NewAPI",
 }
 
 func GetChannelTypeName(channelType int) string {

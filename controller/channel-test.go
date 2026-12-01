@@ -657,27 +657,31 @@ func shouldUseStreamForAutomaticChannelTest(channel *model.Channel) bool {
 	return channel != nil && channel.Type == constant.ChannelTypeCodex
 }
 
-func autoDisableChannelIfAllModelsUnavailable(channel *model.Channel, testedModel string, testError string) {
+func autoDisableChannelIfAllModelsUnavailable(channel *model.Channel, testedModel string, testError string) bool {
 	if channel == nil || !channel.GetAutoBan() {
-		return
+		return false
 	}
 	reason := fmt.Sprintf("测试模型 %s 后，该渠道所有模型均不可用", testedModel)
 	if strings.TrimSpace(testError) != "" {
 		reason = fmt.Sprintf("%s: %s", reason, testError)
 	}
-	if _, err := model.AutoDisableChannelIfAllModelsUnavailable(channel.Id, reason); err != nil {
+	changed, err := model.AutoDisableChannelIfAllModelsUnavailable(channel.Id, reason)
+	if err != nil {
 		common.SysError(fmt.Sprintf("auto disable channel by model availability failed: channel_id=%d, error=%v", channel.Id, err))
 	}
+	return changed
 }
 
-func autoEnableChannelIfAnyModelAvailable(channel *model.Channel, testedModel string) {
+func autoEnableChannelIfAnyModelAvailable(channel *model.Channel, testedModel string) bool {
 	if channel == nil || !channel.GetAutoBan() {
-		return
+		return false
 	}
 	reason := fmt.Sprintf("channel model %s is available after testing", testedModel)
-	if _, err := model.AutoEnableChannelIfAnyModelAvailable(channel.Id, reason); err != nil {
+	changed, err := model.AutoEnableChannelIfAnyModelAvailable(channel.Id, reason)
+	if err != nil {
 		common.SysError(fmt.Sprintf("auto enable channel by model availability failed: channel_id=%d, error=%v", channel.Id, err))
 	}
+	return changed
 }
 
 func detectErrorMessageFromJSONBytes(jsonBytes []byte) string {
@@ -921,7 +925,188 @@ func TestChannel(c *gin.Context) {
 var testAllChannelsLock sync.Mutex
 var testAllChannelsRunning bool = false
 
-func testAllChannels(notify bool) error {
+// channelTestSummary 汇总一轮渠道健康检查的结果。
+type channelTestSummary struct {
+	Tested    int `json:"tested"`
+	Succeeded int `json:"succeeded"`
+	Failed    int `json:"failed"`
+	Disabled  int `json:"disabled"`
+	Enabled   int `json:"enabled"`
+}
+
+// selectChannelsForAutomaticTest 按监测模式挑出本轮要测的渠道：
+// 手动禁用的永不测；auto_ban_only 只测开了自动禁用的；passive_recovery
+// 只测已被自动禁用的（只恢复、不新禁用），其余模式全测。
+func selectChannelsForAutomaticTest(channels []*model.Channel, mode string) []*model.Channel {
+	selected := make([]*model.Channel, 0, len(channels))
+	for _, channel := range channels {
+		if channel.Status == common.ChannelStatusManuallyDisabled {
+			continue
+		}
+		if mode == operation_setting.ChannelTestModeAutoBanOnly && !channel.GetAutoBan() {
+			continue
+		}
+		if mode == operation_setting.ChannelTestModePassiveRecovery && channel.Status != common.ChannelStatusAutoDisabled {
+			continue
+		}
+		selected = append(selected, channel)
+	}
+	return selected
+}
+
+// runChannelTestWorkers 以有界并发执行各渠道的健康检查（并发数来自
+// monitor_setting.channel_test_concurrency，默认 1）。结果由调用方
+// goroutine 汇总，计数与进度上报保持串行。
+func runChannelTestWorkers(
+	channels []*model.Channel,
+	concurrency int,
+	run func(*model.Channel) channelTestSummary,
+) channelTestSummary {
+	total := len(channels)
+	if total == 0 {
+		return channelTestSummary{}
+	}
+
+	workerCount := operation_setting.NormalizeChannelTestConcurrency(concurrency)
+	if workerCount > total {
+		workerCount = total
+	}
+	jobs := make(chan *model.Channel)
+	results := make(chan channelTestSummary)
+
+	var workers sync.WaitGroup
+	workers.Add(workerCount)
+	for range workerCount {
+		go func() {
+			defer workers.Done()
+			for channel := range jobs {
+				if channel == nil || channel.Status == common.ChannelStatusManuallyDisabled {
+					results <- channelTestSummary{}
+					continue
+				}
+				results <- run(channel)
+				if common.RequestInterval > 0 {
+					time.Sleep(common.RequestInterval)
+				}
+			}
+		}()
+	}
+
+	go func() {
+		defer close(jobs)
+		for _, channel := range channels {
+			jobs <- channel
+		}
+	}()
+
+	go func() {
+		workers.Wait()
+		close(results)
+	}()
+
+	summary := channelTestSummary{}
+	for result := range results {
+		summary.Tested += result.Tested
+		summary.Succeeded += result.Succeeded
+		summary.Failed += result.Failed
+		summary.Disabled += result.Disabled
+		summary.Enabled += result.Enabled
+	}
+	return summary
+}
+
+// testOneChannelForHealthCheck 对单个渠道逐模型做一次健康检查：失败记
+// 模型不可用，成功则尝试恢复自动禁用的渠道；全部模型不可用且允许禁用
+// 时按 autoDisableChannelIfAllModelsUnavailable 走自动禁用。
+func testOneChannelForHealthCheck(channel *model.Channel, testUserID int, allowDisable bool, disableThreshold int64) channelTestSummary {
+	summary := channelTestSummary{}
+	if channel.DisableAutoTest != nil && *channel.DisableAutoTest == 1 {
+		return summary
+	}
+	testableAbilities, err := model.GetChannelTestableAbilities(channel.Id)
+	if err != nil {
+		common.SysError(fmt.Sprintf("get channel testable abilities failed: channel_id=%d, error=%v", channel.Id, err))
+		return summary
+	}
+	testableModels := make([]string, 0, len(testableAbilities))
+	for _, ability := range testableAbilities {
+		testableModels = append(testableModels, ability.Model)
+	}
+	if len(testableModels) == 0 {
+		allAbilities, err := model.GetChannelAbilities(channel.Id)
+		if err != nil {
+			common.SysError(fmt.Sprintf("get channel abilities failed: channel_id=%d, error=%v", channel.Id, err))
+			return summary
+		}
+		if len(allAbilities) > 0 {
+			return summary
+		}
+		testableModels = channel.GetModels()
+	}
+	summary.Tested = 1
+	maxMilliseconds := int64(0)
+	lastUnavailableReason := ""
+	disabled := false
+	enabled := false
+	for _, testModel := range testableModels {
+		testModel = strings.TrimSpace(testModel)
+		if testModel == "" {
+			continue
+		}
+		tik := time.Now()
+		result := testChannel(channel, testUserID, testModel, "", shouldUseStreamForAutomaticChannelTest(channel))
+		tok := time.Now()
+		milliseconds := tok.Sub(tik).Milliseconds()
+		if milliseconds > maxMilliseconds {
+			maxMilliseconds = milliseconds
+		}
+		testedModel := result.testedModel
+		if testedModel == "" {
+			testedModel = testModel
+		}
+		if result.localErr != nil {
+			localizedMessage := localizeChannelTestError(result.localErr)
+			_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusUnavailable, int(milliseconds), localizedMessage, "", common.ChannelStatusAutoDisabled)
+			lastUnavailableReason = localizedMessage
+			summary.Failed++
+		} else if result.newAPIError != nil {
+			localizedMessage := localizeChannelTestError(result.newAPIError)
+			_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusUnavailable, int(milliseconds), localizedMessage, "", common.ChannelStatusAutoDisabled)
+			lastUnavailableReason = localizedMessage
+			summary.Failed++
+		} else if common.AutomaticDisableChannelEnabled && milliseconds > disableThreshold {
+			err := fmt.Errorf("响应时间 %.2fs 超过阈值 %.2fs", float64(milliseconds)/1000.0, float64(disableThreshold)/1000.0)
+			_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusUnavailable, int(milliseconds), err.Error(), result.responseText, common.ChannelStatusAutoDisabled)
+			lastUnavailableReason = err.Error()
+			summary.Failed++
+		} else {
+			_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusAvailable, int(milliseconds), "", result.responseText, common.ChannelStatusEnabled)
+			if autoEnableChannelIfAnyModelAvailable(channel, testedModel) {
+				enabled = true
+			}
+			summary.Succeeded++
+		}
+
+		time.Sleep(common.RequestInterval)
+	}
+	if maxMilliseconds > 0 {
+		channel.UpdateResponseTime(maxMilliseconds)
+	}
+	if lastUnavailableReason != "" && allowDisable {
+		if autoDisableChannelIfAllModelsUnavailable(channel, channel.Name, lastUnavailableReason) {
+			disabled = true
+		}
+	}
+	if disabled {
+		summary.Disabled = 1
+	}
+	if enabled {
+		summary.Enabled = 1
+	}
+	return summary
+}
+
+func testAllChannels(notify bool, mode string) error {
 	testUserID, err := resolveChannelTestUserID(nil)
 	if err != nil {
 		return err
@@ -942,6 +1127,11 @@ func testAllChannels(notify bool) error {
 	if disableThreshold == 0 {
 		disableThreshold = 10000000 // a impossible value
 	}
+	// Passive recovery only re-enables auto-disabled channels that pass the
+	// test; it never disables a channel.
+	allowDisable := mode != operation_setting.ChannelTestModePassiveRecovery
+	selected := selectChannelsForAutomaticTest(channels, mode)
+	concurrency := operation_setting.GetMonitorSetting().ChannelTestConcurrency
 	gopool.Go(func() {
 		// 使用 defer 确保无论如何都会重置运行状态，防止死锁
 		defer func() {
@@ -950,77 +1140,10 @@ func testAllChannels(notify bool) error {
 			testAllChannelsLock.Unlock()
 		}()
 
-		for _, channel := range channels {
-			if channel.Status == common.ChannelStatusManuallyDisabled {
-				continue
-			}
-			if channel.DisableAutoTest != nil && *channel.DisableAutoTest == 1 {
-				continue
-			}
-			testableAbilities, err := model.GetChannelTestableAbilities(channel.Id)
-			if err != nil {
-				common.SysError(fmt.Sprintf("get channel testable abilities failed: channel_id=%d, error=%v", channel.Id, err))
-				continue
-			}
-			testableModels := make([]string, 0, len(testableAbilities))
-			for _, ability := range testableAbilities {
-				testableModels = append(testableModels, ability.Model)
-			}
-			if len(testableModels) == 0 {
-				allAbilities, err := model.GetChannelAbilities(channel.Id)
-				if err != nil {
-					common.SysError(fmt.Sprintf("get channel abilities failed: channel_id=%d, error=%v", channel.Id, err))
-					continue
-				}
-				if len(allAbilities) > 0 {
-					continue
-				}
-				testableModels = channel.GetModels()
-			}
-			maxMilliseconds := int64(0)
-			lastUnavailableReason := ""
-			for _, testModel := range testableModels {
-				testModel = strings.TrimSpace(testModel)
-				if testModel == "" {
-					continue
-				}
-				tik := time.Now()
-				result := testChannel(channel, testUserID, testModel, "", shouldUseStreamForAutomaticChannelTest(channel))
-				tok := time.Now()
-				milliseconds := tok.Sub(tik).Milliseconds()
-				if milliseconds > maxMilliseconds {
-					maxMilliseconds = milliseconds
-				}
-				testedModel := result.testedModel
-				if testedModel == "" {
-					testedModel = testModel
-				}
-				if result.localErr != nil {
-					localizedMessage := localizeChannelTestError(result.localErr)
-					_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusUnavailable, int(milliseconds), localizedMessage, "", common.ChannelStatusAutoDisabled)
-					lastUnavailableReason = localizedMessage
-				} else if result.newAPIError != nil {
-					localizedMessage := localizeChannelTestError(result.newAPIError)
-					_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusUnavailable, int(milliseconds), localizedMessage, "", common.ChannelStatusAutoDisabled)
-					lastUnavailableReason = localizedMessage
-				} else if common.AutomaticDisableChannelEnabled && milliseconds > disableThreshold {
-					err := fmt.Errorf("响应时间 %.2fs 超过阈值 %.2fs", float64(milliseconds)/1000.0, float64(disableThreshold)/1000.0)
-					_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusUnavailable, int(milliseconds), err.Error(), result.responseText, common.ChannelStatusAutoDisabled)
-					lastUnavailableReason = err.Error()
-				} else {
-					_ = model.UpdateAbilityTestResultAndStatus(channel.Id, testedModel, model.AbilityTestStatusAvailable, int(milliseconds), "", result.responseText, common.ChannelStatusEnabled)
-					autoEnableChannelIfAnyModelAvailable(channel, testedModel)
-				}
-
-				time.Sleep(common.RequestInterval)
-			}
-			if maxMilliseconds > 0 {
-				channel.UpdateResponseTime(maxMilliseconds)
-			}
-			if lastUnavailableReason != "" {
-				autoDisableChannelIfAllModelsUnavailable(channel, channel.Name, lastUnavailableReason)
-			}
-		}
+		summary := runChannelTestWorkers(selected, concurrency, func(channel *model.Channel) channelTestSummary {
+			return testOneChannelForHealthCheck(channel, testUserID, allowDisable, disableThreshold)
+		})
+		common.SysLog(fmt.Sprintf("automatically tested channels finished: tested=%d succeeded=%d failed=%d disabled=%d enabled=%d", summary.Tested, summary.Succeeded, summary.Failed, summary.Disabled, summary.Enabled))
 
 		model.RefreshAllAutoCandidates()
 		if notify {
@@ -1031,7 +1154,7 @@ func testAllChannels(notify bool) error {
 }
 
 func TestAllChannels(c *gin.Context) {
-	err := testAllChannels(true)
+	err := testAllChannels(true, operation_setting.ChannelTestModeScheduledAll)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1060,7 +1183,7 @@ func AutomaticallyTestChannels() {
 				time.Sleep(time.Duration(int(math.Round(frequency))) * time.Minute)
 				common.SysLog(fmt.Sprintf("automatically test channels with interval %f minutes", frequency))
 				common.SysLog("automatically testing all channels")
-				_ = testAllChannels(false)
+				_ = testAllChannels(false, operation_setting.GetMonitorSetting().ChannelTestMode)
 				common.SysLog("automatically channel test finished")
 				if !operation_setting.GetMonitorSetting().AutoTestChannelEnabled {
 					break

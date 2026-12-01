@@ -211,6 +211,7 @@ const EditChannelModal = (props) => {
     allow_inference_geo: false,
     allow_speed: false,
     claude_beta_query: false,
+    ollama_openai_chat: false,
     upstream_model_update_check_enabled: false,
     upstream_model_update_auto_sync_enabled: false,
     upstream_model_update_last_check_time: 0,
@@ -816,6 +817,8 @@ const EditChannelModal = (props) => {
             parsedSettings.allow_inference_geo || false;
           data.allow_speed = parsedSettings.allow_speed || false;
           data.claude_beta_query = parsedSettings.claude_beta_query || false;
+          data.ollama_openai_chat =
+            parsedSettings.ollama_openai_chat || false;
           data.upstream_model_update_check_enabled =
             parsedSettings.upstream_model_update_check_enabled === true;
           data.upstream_model_update_auto_sync_enabled =
@@ -846,6 +849,7 @@ const EditChannelModal = (props) => {
           data.allow_inference_geo = false;
           data.allow_speed = false;
           data.claude_beta_query = false;
+          data.ollama_openai_chat = false;
           data.upstream_model_update_check_enabled = false;
           data.upstream_model_update_auto_sync_enabled = false;
           data.upstream_model_update_last_check_time = 0;
@@ -864,6 +868,7 @@ const EditChannelModal = (props) => {
         data.allow_inference_geo = false;
         data.allow_speed = false;
         data.claude_beta_query = false;
+        data.ollama_openai_chat = false;
         data.upstream_model_update_check_enabled = false;
         data.upstream_model_update_auto_sync_enabled = false;
         data.upstream_model_update_last_check_time = 0;
@@ -942,6 +947,7 @@ const EditChannelModal = (props) => {
         data.pass_through_body_enabled ||
         data.force_format ||
         data.claude_beta_query ||
+        data.ollama_openai_chat ||
         data.system_prompt_override;
       if (hasAdvancedValues) {
         setAdvancedSettingsOpen(true);
@@ -1637,6 +1643,10 @@ const EditChannelModal = (props) => {
         settings.allow_speed = localInputs.allow_speed === true;
         settings.claude_beta_query = localInputs.claude_beta_query === true;
       }
+      if (localInputs.type === 4) {
+        settings.ollama_openai_chat =
+          localInputs.ollama_openai_chat === true;
+      }
     }
 
     settings.upstream_model_update_check_enabled =
@@ -1698,6 +1708,7 @@ const EditChannelModal = (props) => {
     delete localInputs.allow_inference_geo;
     delete localInputs.allow_speed;
     delete localInputs.claude_beta_query;
+    delete localInputs.ollama_openai_chat;
     localInputs.disable_auto_test = localInputs.disable_auto_test ? 1 : 0;
     delete localInputs.upstream_model_update_check_enabled;
     delete localInputs.upstream_model_update_auto_sync_enabled;
@@ -2506,6 +2517,24 @@ const EditChannelModal = (props) => {
                       }
                       extraText={t(
                         '开启后，该渠道请求 Claude 时将强制追加 ?beta=true（无需客户端手动传参）',
+                      )}
+                    />
+                  )}
+
+                  {inputs.type === 4 && (
+                    <Form.Switch
+                      field='ollama_openai_chat'
+                      label={t('使用 OpenAI 兼容对话接口')}
+                      checkedText={t('开')}
+                      uncheckedText={t('关')}
+                      onChange={(value) =>
+                        handleChannelOtherSettingsChange(
+                          'ollama_openai_chat',
+                          value,
+                        )
+                      }
+                      extraText={t(
+                        '开启后，对话请求走 OpenAI 兼容的 /v1/chat/completions（同时支持 Claude 与 Responses 透传），关闭则走原生 /api/chat',
                       )}
                     />
                   )}

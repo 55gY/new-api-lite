@@ -161,6 +161,23 @@ func TestStreamScannerHandler_DoneStopsScanner(t *testing.T) {
 	assert.Equal(t, int64(50), count.Load(), "data after [DONE] must not be processed")
 }
 
+func TestStreamScannerHandler_BareDoneLineEndsStream(t *testing.T) {
+	// 部分上游会在行首直接输出裸 "[DONE]"（无 "data:" 前缀）；它必须结束流，
+	// 而不是被切成 "]" 当作正常数据转发。
+	body := "data: {\"id\":1}\ndata: {\"id\":2}\n[DONE]\ndata: should_not_appear\n"
+	c, resp, info := setupStreamTest(t, strings.NewReader(body))
+
+	var mu sync.Mutex
+	received := make([]string, 0, 2)
+	StreamScannerHandler(c, resp, info, func(data string, sr *StreamResult) {
+		mu.Lock()
+		received = append(received, data)
+		mu.Unlock()
+	})
+
+	require.Equal(t, []string{`{"id":1}`, `{"id":2}`}, received)
+}
+
 func TestStreamScannerHandler_StopStopsStream(t *testing.T) {
 
 	const numChunks = 200
@@ -221,15 +238,26 @@ func TestStreamScannerHandler_DataWithExtraSpaces(t *testing.T) {
 
 func TestStreamScannerHandler_ScannerDecoupledFromSlowHandler(t *testing.T) {
 
+	// 结构探针，不依赖绝对耗时。背景：旧断言用 elapsed < coupled*85%
+	//（50 块时 1.275s）在与前端构建并行抢占 CPU 时曾跑到 2.27s 失败
+	// 1 次（随后连续 3 次约 1.03-1.08s 通过）——sleep 在抢占下整体
+	// 拉长约 2.2 倍，任何固定时间阈值都会抖。
+	// 本探针直接验证解耦的本质：handler 卡在第 0 块时，扫描器仍能
+	// 继续消费上游（dataChan 容量 10 块缓冲）。若扫描与处理耦合，
+	// 写端写完第 1 块后即被堵住，written 不会超过 1。
+	// 注意：写端进度不能在 handler 正常跑时采样——10 块缓冲会让写端
+	// 天然落后 handler 约 10 块（实测写完时 handler 已处理 89/100），
+	// 那测的是缓冲深度而非解耦；必须用门控把 handler 定住再采样。
 	const numChunks = 50
 	const upstreamDelay = 10 * time.Millisecond
-	const handlerDelay = 20 * time.Millisecond
 
 	pr, pw := io.Pipe()
+	var written atomic.Int64
 	go func() {
 		defer pw.Close()
 		for i := 0; i < numChunks; i++ {
 			fmt.Fprintf(pw, "data: {\"id\":%d}\n", i)
+			written.Add(1)
 			time.Sleep(upstreamDelay)
 		}
 		fmt.Fprint(pw, "data: [DONE]\n")
@@ -246,16 +274,44 @@ func TestStreamScannerHandler_ScannerDecoupledFromSlowHandler(t *testing.T) {
 	resp := &http.Response{Body: pr}
 	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}}
 
-	var count atomic.Int64
+	// 把 handler 卡在第 0 块上。
+	release := make(chan struct{})
+	firstHandled := make(chan struct{})
+	var handled atomic.Int64
 	start := time.Now()
 	done := make(chan struct{})
 	go func() {
 		StreamScannerHandler(c, resp, info, func(data string, sr *StreamResult) {
-			time.Sleep(handlerDelay)
-			count.Add(1)
+			if handled.Add(1) == 1 {
+				close(firstHandled)
+				<-release
+			}
 		})
 		close(done)
 	}()
+
+	select {
+	case <-firstHandled:
+	case <-time.After(15 * time.Second):
+		t.Fatal("handler did not take the first chunk in time")
+	}
+	// 给扫描器一个有界窗口去追赶；窗口只限等待时间，不参与断言。
+	// 先等到至少 5 块，再多等 200ms 让其沉淀到稳态（约 12 块），
+	// 采样值反映真实超前量而非首次越线值。
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if written.Load() >= 5 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond)
+	writtenWhileGated := written.Load()
+	t.Logf("written_while_handler_gated=%d/%d", writtenWhileGated, numChunks)
+	assert.GreaterOrEqual(t, writtenWhileGated, int64(5),
+		"scanner should keep consuming upstream while the handler is stuck on the first chunk (only %d written)", writtenWhileGated)
+
+	close(release)
 
 	select {
 	case <-done:
@@ -263,14 +319,8 @@ func TestStreamScannerHandler_ScannerDecoupledFromSlowHandler(t *testing.T) {
 		t.Fatal("StreamScannerHandler did not complete in time")
 	}
 
-	elapsed := time.Since(start)
-	assert.Equal(t, int64(numChunks), count.Load())
-
-	coupledTime := time.Duration(numChunks) * (upstreamDelay + handlerDelay)
-	t.Logf("elapsed=%v, coupled_estimate=%v", elapsed, coupledTime)
-
-	assert.Less(t, elapsed, coupledTime*85/100,
-		"decoupled elapsed time (%v) should be significantly less than coupled estimate (%v)", elapsed, coupledTime)
+	t.Logf("elapsed=%v", time.Since(start))
+	assert.Equal(t, int64(numChunks), handled.Load())
 }
 
 func TestStreamScannerHandler_SlowUpstreamFastHandler(t *testing.T) {

@@ -106,8 +106,25 @@ var BatchUpdateInterval int
 
 var RelayTimeout int // unit is second
 
+// RelayResponseHeaderTimeout limits how long the relay transport waits for the
+// upstream response headers after the request has been fully written.
+// 0 disables it (previous behaviour: wait forever).
+//
+// Note this is NOT the same as RelayTimeout (http.Client.Timeout), which covers
+// the whole response read and therefore breaks legitimate long streaming calls.
+// ResponseHeaderTimeout only bounds the wait for the response headers; once the
+// headers arrive, streaming is unaffected.
+var RelayResponseHeaderTimeout int // unit is second
+
 var RelayMaxIdleConns int
 var RelayMaxIdleConnsPerHost int
+
+// RelayIdleConnTimeout 限制出站传输上空闲连接的存活秒数。
+var RelayIdleConnTimeout int // unit is second
+
+// RelayHTTP2PingIdleTimeout 为上游 HTTP/2 连接无入站帧超过该秒数后发探测
+// ping；0 关闭探测（默认）。
+var RelayHTTP2PingIdleTimeout int // seconds without incoming frames before probing; 0 disables probes
 
 var GeminiSafetySetting string
 

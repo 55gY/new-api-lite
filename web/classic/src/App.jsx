@@ -32,7 +32,9 @@ import PasswordResetForm from './components/auth/PasswordResetForm';
 import PasswordResetConfirm from './components/auth/PasswordResetConfirm';
 import Channel from './pages/Channel';
 import Token from './pages/Token';
+import AccessToken from './pages/AccessToken';
 import Log from './pages/Log';
+import Audit from './pages/Audit';
 import Playground from './pages/Playground';
 import Models from './pages/Models';
 import PersonalSetting from './components/settings/PersonalSetting';
@@ -72,6 +74,14 @@ function App() {
           element={
             <PrivateRoute>
               <Token />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/access-token'
+          element={
+            <PrivateRoute>
+              <AccessToken />
             </PrivateRoute>
           }
         />
@@ -161,6 +171,14 @@ function App() {
             <PrivateRoute>
               <Log />
             </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/audit'
+          element={
+            <AdminRoute>
+              <Audit />
+            </AdminRoute>
           }
         />
         <Route

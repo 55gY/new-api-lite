@@ -65,4 +65,12 @@ const (
 	// ContextKeyLanguage stores the user's language preference for i18n
 	ContextKeyLanguage ContextKey = "language"
 	ContextKeyIsStream ContextKey = "is_stream"
+
+	// ContextKeyAuditLogged 标记当前请求已在 handler 内手动记录审计日志，
+	// 鉴权链路的审计兜底据此跳过，避免重复。
+	ContextKeyAuditLogged ContextKey = "audit_logged"
+	// ContextKeyTokenAuditParams 供 TokenOperationAudit 在 handler 间传递审计参数。
+	ContextKeyTokenAuditParams ContextKey = "token_audit_params"
+	// ContextKeyTokenAuditSucceeded handler 置位表示业务成功（响应体被截断时兜底判断用）。
+	ContextKeyTokenAuditSucceeded ContextKey = "token_audit_succeeded"
 )

@@ -122,6 +122,9 @@ function buildStreamStatusTooltip(ss, t) {
     t('流状态') + '：' + t('异常'),
     (ss.end_reason || 'unknown'),
   ];
+  if (ss.response_status) {
+    lines.push(`${t('响应结果')}: ${ss.response_status}`);
+  }
   if (ss.error_count > 0) {
     lines.push(`${t('软错误')}: ${ss.error_count}`);
   }

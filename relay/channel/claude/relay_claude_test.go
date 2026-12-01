@@ -2,9 +2,11 @@ package claude
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/55gY/new-api-lite/common"
 	"github.com/55gY/new-api-lite/dto"
 	"github.com/stretchr/testify/require"
 )
@@ -379,4 +381,55 @@ func TestRequestOpenAI2ClaudeMessage_ConvertsTextFileContentToText(t *testing.T)
 	require.Equal(t, "text", content[0].Type)
 	require.NotNil(t, content[0].Text)
 	require.Equal(t, "alpha\nbeta", *content[0].Text)
+}
+
+func TestRequestOpenAI2ClaudeMessage_PreservesBigIntegerToolArguments(t *testing.T) {
+	toolCalls, err := common.Marshal([]dto.ToolCallRequest{
+		{
+			ID:   "call_big",
+			Type: "function",
+			Function: dto.FunctionRequest{
+				Name:      "get_order",
+				Arguments: `{"order_id":9007199254740993}`,
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	request := dto.GeneralOpenAIRequest{
+		Model: "claude-3-5-sonnet",
+		Messages: []dto.Message{
+			{
+				Role:      "assistant",
+				ToolCalls: json.RawMessage(toolCalls),
+			},
+		},
+	}
+
+	claudeRequest, err := RequestOpenAI2ClaudeMessage(nil, request)
+	require.NoError(t, err)
+
+	var assistantContent []dto.ClaudeMediaMessage
+	for _, msg := range claudeRequest.Messages {
+		if msg.Role == "assistant" {
+			content, ok := msg.Content.([]dto.ClaudeMediaMessage)
+			require.True(t, ok)
+			assistantContent = content
+		}
+	}
+	require.Len(t, assistantContent, 2)
+	var toolUse *dto.ClaudeMediaMessage
+	for i := range assistantContent {
+		if assistantContent[i].Type == "tool_use" {
+			toolUse = &assistantContent[i]
+		}
+	}
+	require.NotNil(t, toolUse)
+	require.Equal(t, "call_big", toolUse.Id)
+	require.Equal(t, "get_order", toolUse.Name)
+
+	data, err := common.Marshal(toolUse.Input)
+	require.NoError(t, err)
+	// 超过 2^53 的整数经过转换后必须原样保留，不能变成 9007199254740992。
+	require.Contains(t, string(data), "9007199254740993")
 }

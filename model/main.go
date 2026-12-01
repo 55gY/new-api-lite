@@ -126,6 +126,8 @@ func migrateDB() error {
 		&TwoFA{},
 		&TwoFABackupCode{},
 		&PerfMetric{},
+		&AuditLog{},
+		&UserAccessToken{},
 	)
 	if err != nil {
 		return err

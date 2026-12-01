@@ -1,16 +1,19 @@
 package claude
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/55gY/new-api-lite/dto"
 	"github.com/55gY/new-api-lite/relay/channel"
 	relaycommon "github.com/55gY/new-api-lite/relay/common"
 	"github.com/55gY/new-api-lite/setting/model_setting"
+	"github.com/55gY/new-api-lite/setting/reasoning"
 	"github.com/55gY/new-api-lite/types"
 
 	"github.com/gin-gonic/gin"
@@ -25,7 +28,28 @@ func (a *Adaptor) ConvertGeminiRequest(*gin.Context, *relaycommon.RelayInfo, *dt
 }
 
 func (a *Adaptor) ConvertClaudeRequest(c *gin.Context, info *relaycommon.RelayInfo, request *dto.ClaudeRequest) (any, error) {
+	applyClaudeAdaptiveEffortSuffix(request)
 	return request, nil
+}
+
+// applyClaudeAdaptiveEffortSuffix strips a gateway effort suffix
+// (-max/-xhigh/-high/-medium/-low/-minimal) from adaptive-thinking Claude
+// models and sends the strength as output_config.effort, clamped to what
+// the model accepts. Without a suffix the request is left untouched.
+func applyClaudeAdaptiveEffortSuffix(request *dto.ClaudeRequest) {
+	if request == nil {
+		return
+	}
+	baseModel, effortLevel, ok := reasoning.TrimEffortSuffix(request.Model)
+	if !ok || effortLevel == "" || !isClaudeAdaptiveEffortModel(request.Model) {
+		return
+	}
+	request.Model = baseModel
+	request.Thinking = &dto.Thinking{Type: "adaptive"}
+	if strings.HasPrefix(baseModel, "claude-opus-4-7") || strings.HasPrefix(baseModel, "claude-opus-4-8") || strings.HasPrefix(baseModel, "claude-haiku-5") {
+		request.Thinking.Display = "summarized"
+	}
+	request.OutputConfig = json.RawMessage(fmt.Sprintf(`{"effort":"%s"}`, claudeEffortForModel(baseModel, effortLevel)))
 }
 
 func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.ImageRequest) (any, error) {
@@ -67,9 +91,12 @@ func shouldAppendClaudeBetaQuery(info *relaycommon.RelayInfo) bool {
 
 func CommonClaudeHeadersOperation(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) {
 	// common headers operation
-	anthropicBeta := c.Request.Header.Get("anthropic-beta")
-	if anthropicBeta != "" {
-		req.Set("anthropic-beta", anthropicBeta)
+	// A client may send several anthropic-beta lines; the API reads one
+	// comma-joined value, so forward all of them instead of only the first.
+	if anthropicBetaValues := c.Request.Header.Values("anthropic-beta"); len(anthropicBetaValues) > 0 {
+		if anthropicBeta := strings.Join(anthropicBetaValues, ","); anthropicBeta != "" {
+			req.Set("anthropic-beta", anthropicBeta)
+		}
 	}
 	model_setting.GetClaudeSettings().WriteHeaders(info.OriginModelName, req)
 }

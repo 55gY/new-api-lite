@@ -100,6 +100,7 @@ func setupLogin(user *model.User, c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
 		return
 	}
+	model.RecordLoginLog(user.Id, user.Role, user.Username, "Logged in successfully via password", c.ClientIP(), "login", map[string]any{"method": "password"}, model.AuditOther{LoginMethod: "password"}, c)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "",
 		"success": true,
@@ -310,6 +311,8 @@ func GenerateAccessToken(c *gin.Context) {
 		return
 	}
 	user.SetAccessToken(key)
+	now := common.GetTimestamp()
+	user.AccessTokenCreatedAt = &now
 
 	if model.DB.Where("access_token = ?", user.AccessToken).First(user).RowsAffected != 0 {
 		common.ApiErrorI18n(c, i18n.MsgUuidDuplicate)
@@ -320,6 +323,7 @@ func GenerateAccessToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, id, "access_token.generate", map[string]any{"legacy": true, "token_ref": model.AccessTokenFingerprint(key)})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -523,6 +527,9 @@ func UpdateSelf(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if updatePassword {
+		recordUserSecurityAudit(c, cleanUser.Id, "user.password_change", map[string]any{"success": true})
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -571,6 +578,7 @@ func DeleteUser(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, id, "user.delete", map[string]any{"username": originUser.Username, "id": id})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -591,6 +599,7 @@ func DeleteSelf(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, id, "user.account_delete", map[string]any{"username": user.Username, "id": id})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -628,6 +637,7 @@ func CreateUser(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, cleanUser.Id, "user.create", map[string]any{"username": cleanUser.Username, "role": cleanUser.Role})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -733,6 +743,7 @@ func ManageUser(c *gin.Context) {
 		Role:   user.Role,
 		Status: user.Status,
 	}
+	recordManageAuditFor(c, req.Id, "user.manage", map[string]any{"action": req.Action, "username": user.Username, "id": req.Id})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

@@ -471,6 +471,9 @@ export const useLogsData = () => {
         const isOk = ss.status === 'ok';
         const statusLabel = isOk ? '✓ ' + t('正常') : '✗ ' + t('异常');
         let streamValue = statusLabel + ' (' + (ss.end_reason || 'unknown') + ')';
+        if (ss.response_status) {
+          streamValue += ` [${t('响应结果')}: ${ss.response_status}]`;
+        }
         if (ss.error_count > 0) {
           streamValue += ` [${t('软错误')}: ${ss.error_count}]`;
         }
@@ -644,6 +647,34 @@ export const useLogsData = () => {
     setLoading(false);
   };
 
+  // 按当前筛选条件导出 CSV（与列表视图同一过滤条件；后端按角色与
+  // log_setting 做权限与最长范围校验）。浏览器直接打开下载链接，
+  // 会话 cookie 随请求发送，无需另传 token。
+  const exportLogs = () => {
+    const {
+      username,
+      token_name,
+      model_name,
+      start_timestamp,
+      end_timestamp,
+      channel,
+      request_id,
+      logType: formLogType,
+      exclude_model_test,
+    } = getFormValues();
+    const currentLogType =
+      formLogType !== undefined ? formLogType : logType;
+    let localStartTimestamp = Date.parse(start_timestamp) / 1000;
+    let localEndTimestamp = Date.parse(end_timestamp) / 1000;
+    let url = '';
+    if (isAdminUser) {
+      url = `/api/log/export?type=${currentLogType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
+    } else {
+      url = `/api/log/self/export?type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
+    }
+    window.open(encodeURI(url), '_blank');
+  };
+
   // Page handlers
   const handlePageChange = (page) => {
     setActivePage(page);
@@ -754,6 +785,7 @@ export const useLogsData = () => {
 
     // Functions
     loadLogs,
+    exportLogs,
     handlePageChange,
     handlePageSizeChange,
     refresh,

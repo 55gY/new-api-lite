@@ -1,6 +1,7 @@
 package model
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -117,6 +118,8 @@ func InitOptionMap() {
 
 	common.OptionMapRWMutex.Unlock()
 	loadOptionsFromDatabase()
+	// 库内 option 读完后重建请求策略快照，与运行时全局变量保持一致。
+	_ = refreshRequestPolicySnapshot()
 }
 
 func loadOptionsFromDatabase() {
@@ -138,6 +141,9 @@ func SyncOptions(frequency int) {
 }
 
 func UpdateOption(key string, value string) error {
+	if IsRequestPolicyOption(key) {
+		return UpdateRequestPolicyOptions(map[string]string{key: value})
+	}
 	// Save to database first
 	option := Option{
 		Key: key,
@@ -162,6 +168,21 @@ func UpdateOptionsBulk(values map[string]string) error {
 	if len(values) == 0 {
 		return nil
 	}
+	// 批量里含请求策略键时，先整体校验合并后的策略，失败则整批不写。
+	for key := range values {
+		if IsRequestPolicyOption(key) {
+			options := maps.Clone(CurrentRequestPolicy().Options)
+			for k, v := range values {
+				if IsRequestPolicyOption(k) {
+					options[k] = v
+				}
+			}
+			if _, err := BuildRequestPolicy(options); err != nil {
+				return err
+			}
+			break
+		}
+	}
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		for k, v := range values {
 			option := Option{Key: k}
@@ -181,6 +202,13 @@ func UpdateOptionsBulk(values map[string]string) error {
 	for k, v := range values {
 		if err := updateOptionMap(k, v); err != nil {
 			return err
+		}
+	}
+	// 批量写入后若含策略键，重建快照使其与库内值一致。
+	for k := range values {
+		if IsRequestPolicyOption(k) {
+			_ = refreshRequestPolicySnapshot()
+			break
 		}
 	}
 	return nil

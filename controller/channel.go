@@ -402,6 +402,7 @@ func GetChannelKey(c *gin.Context) {
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, fmt.Sprintf("查看渠道密钥信息 (渠道ID: %d)", channelId))
+	recordManageAudit(c, "channel.key_view", map[string]any{"name": channel.Name, "id": channelId})
 
 	// 返回渠道密钥
 	c.JSON(http.StatusOK, gin.H{
@@ -705,6 +706,9 @@ func AddChannel(c *gin.Context) {
 		return
 	}
 	service.ResetProxyClientCache()
+	if len(channels) > 0 {
+		recordManageAudit(c, "channel.create", map[string]any{"name": channels[0].Name, "type": channels[0].Type, "count": len(channels)})
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -713,6 +717,10 @@ func AddChannel(c *gin.Context) {
 
 func DeleteChannel(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
+	channelName := ""
+	if ch, err := model.GetChannelById(id, true); err == nil && ch != nil {
+		channelName = ch.Name
+	}
 	channel := model.Channel{Id: id}
 	err := channel.Delete()
 	if err != nil {
@@ -720,6 +728,7 @@ func DeleteChannel(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	recordManageAudit(c, "channel.delete", map[string]any{"name": channelName, "id": id})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -733,6 +742,7 @@ func DeleteDisabledChannel(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	recordManageAudit(c, "channel.delete_disabled", map[string]any{"count": rows})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -765,6 +775,7 @@ func DeleteChannelBatch(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	recordManageAudit(c, "channel.delete_batch", map[string]any{"count": len(channelBatch.Ids)})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -933,6 +944,7 @@ func UpdateChannel(c *gin.Context) {
 	service.ResetProxyClientCache()
 	channel.Key = ""
 	clearChannelInfo(&channel.Channel)
+	recordManageAudit(c, "channel.update", map[string]any{"name": channel.Name, "id": channel.Id})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -944,6 +956,60 @@ type channelAbilityStatusRequest struct {
 	Model  string `json:"model"`
 	Group  string `json:"group"`
 	Status int    `json:"status"`
+}
+
+// ChannelStatusRequest 是 POST /channel/:id/status 的请求体，只改状态。
+type ChannelStatusRequest struct {
+	Status int `json:"status"`
+}
+
+func isManageableChannelStatus(status int) bool {
+	return status == common.ChannelStatusEnabled || status == common.ChannelStatusManuallyDisabled
+}
+
+// UpdateChannelStatus 只改渠道启用/手动禁用状态，走带 overridesKeyExhaustion
+// 保护的 model.UpdateChannelStatus；手动禁用会替换“全部密钥禁用”原因，
+// 避免之后 enable_key 把手动禁用的多密钥渠道误恢复为启用。
+// 注意：上游 rc.52 同款端点注册为 POST，lite 同样注册为 POST。
+func UpdateChannelStatus(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "参数错误",
+		})
+		return
+	}
+	req := ChannelStatusRequest{}
+	if err := c.ShouldBindJSON(&req); err != nil || !isManageableChannelStatus(req.Status) {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "参数错误",
+		})
+		return
+	}
+	if _, err := model.GetChannelById(id, true); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	changed := model.UpdateChannelStatus(id, "", req.Status, "manual operation")
+	if changed {
+		model.InitChannelCache()
+	}
+	status := req.Status
+	if channel, err := model.GetChannelById(id, true); err == nil {
+		status = channel.Status
+	}
+	recordManageAudit(c, "channel.status_update", map[string]any{"id": id, "status": status})
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data": gin.H{
+			"id":      id,
+			"status":  status,
+			"changed": changed,
+		},
+	})
 }
 
 type channelModelRemoveRequest struct {
@@ -1386,6 +1452,57 @@ type KeyStatus struct {
 	KeyPreview   string `json:"key_preview"` // first 10 chars of key for identification
 }
 
+func hasEnabledMultiKey(channel *model.Channel) bool {
+	if channel == nil || !channel.ChannelInfo.IsMultiKey {
+		return true
+	}
+	keys := channel.GetKeys()
+	if len(keys) == 0 {
+		return false
+	}
+	for i := range keys {
+		if channel.ChannelInfo.MultiKeyStatusList == nil {
+			return true
+		}
+		if status, ok := channel.ChannelInfo.MultiKeyStatusList[i]; !ok || status == common.ChannelStatusEnabled {
+			return true
+		}
+	}
+	return false
+}
+
+func disableMultiKeyChannelIfUnavailable(channel *model.Channel) bool {
+	if channel == nil || !channel.ChannelInfo.IsMultiKey || hasEnabledMultiKey(channel) {
+		return false
+	}
+	if channel.Status != common.ChannelStatusEnabled {
+		return true
+	}
+	channel.Status = common.ChannelStatusManuallyDisabled
+	info := channel.GetOtherInfo()
+	info["status_reason"] = model.ChannelStatusReasonAllKeysDisabled
+	info["status_time"] = common.GetTimestamp()
+	channel.SetOtherInfo(info)
+	return true
+}
+
+func restoreMultiKeyChannelIfAvailable(channel *model.Channel) {
+	// Manual key disables and request-driven key failures both record the
+	// all-keys reason; any later manual channel disable replaces it.
+	disabled := channel.Status == common.ChannelStatusManuallyDisabled || channel.Status == common.ChannelStatusAutoDisabled
+	if !disabled || !hasEnabledMultiKey(channel) {
+		return
+	}
+	info := channel.GetOtherInfo()
+	if info["status_reason"] != model.ChannelStatusReasonAllKeysDisabled {
+		return
+	}
+	channel.Status = common.ChannelStatusEnabled
+	info["status_reason"] = ""
+	info["status_time"] = common.GetTimestamp()
+	channel.SetOtherInfo(info)
+}
+
 // ManageMultiKeys handles multi-key management operations
 func ManageMultiKeys(c *gin.Context) {
 	request := MultiKeyManageRequest{}
@@ -1561,6 +1678,8 @@ func ManageMultiKeys(c *gin.Context) {
 
 		channel.ChannelInfo.MultiKeyStatusList[keyIndex] = 2 // disabled
 
+		disableMultiKeyChannelIfUnavailable(channel)
+
 		err = channel.Update()
 		if err != nil {
 			common.ApiError(c, err)
@@ -1603,6 +1722,8 @@ func ManageMultiKeys(c *gin.Context) {
 			delete(channel.ChannelInfo.MultiKeyDisabledReason, keyIndex)
 		}
 
+		restoreMultiKeyChannelIfAvailable(channel)
+
 		err = channel.Update()
 		if err != nil {
 			common.ApiError(c, err)
@@ -1626,6 +1747,8 @@ func ManageMultiKeys(c *gin.Context) {
 		channel.ChannelInfo.MultiKeyStatusList = make(map[int]int)
 		channel.ChannelInfo.MultiKeyDisabledTime = make(map[int]int64)
 		channel.ChannelInfo.MultiKeyDisabledReason = make(map[int]string)
+
+		restoreMultiKeyChannelIfAvailable(channel)
 
 		err = channel.Update()
 		if err != nil {
@@ -1673,6 +1796,8 @@ func ManageMultiKeys(c *gin.Context) {
 			})
 			return
 		}
+
+		disableMultiKeyChannelIfUnavailable(channel)
 
 		err = channel.Update()
 		if err != nil {
@@ -1754,6 +1879,8 @@ func ManageMultiKeys(c *gin.Context) {
 		channel.ChannelInfo.MultiKeyDisabledTime = newDisabledTime
 		channel.ChannelInfo.MultiKeyDisabledReason = newDisabledReason
 
+		disableMultiKeyChannelIfUnavailable(channel)
+
 		err = channel.Update()
 		if err != nil {
 			common.ApiError(c, err)
@@ -1821,6 +1948,8 @@ func ManageMultiKeys(c *gin.Context) {
 		channel.ChannelInfo.MultiKeyStatusList = newStatusList
 		channel.ChannelInfo.MultiKeyDisabledTime = newDisabledTime
 		channel.ChannelInfo.MultiKeyDisabledReason = newDisabledReason
+
+		disableMultiKeyChannelIfUnavailable(channel)
 
 		err = channel.Update()
 		if err != nil {

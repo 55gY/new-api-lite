@@ -9,6 +9,7 @@ import (
 	appconstant "github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/dto"
 	"github.com/55gY/new-api-lite/logger"
+	"github.com/55gY/new-api-lite/relay/channel"
 	relaycommon "github.com/55gY/new-api-lite/relay/common"
 	relayconstant "github.com/55gY/new-api-lite/relay/constant"
 	"github.com/55gY/new-api-lite/relay/helper"
@@ -77,7 +78,10 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeReadRequestBodyFailed, types.ErrOptionWithSkipRetry())
 		}
-		requestBody = common.ReaderOnly(storage)
+		replayable := common.NewReplayableBodyReader(storage)
+		requestBody = replayable
+		info.UpstreamRequestBodySize = replayable.Size()
+		info.UpstreamRequestGetBody = replayable.NewReader
 	} else {
 		convertedRequest, err := adaptor.ConvertOpenAIResponsesRequest(c, info, *request)
 		if err != nil {
@@ -100,6 +104,13 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 			jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
 			if err != nil {
 				return newAPIErrorFromParamOverride(err)
+			}
+		}
+
+		if finalizer, ok := adaptor.(channel.ResponsesRequestFinalizer); ok {
+			jsonData, err = finalizer.FinalizeResponsesRequest(info, jsonData)
+			if err != nil {
+				return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 			}
 		}
 

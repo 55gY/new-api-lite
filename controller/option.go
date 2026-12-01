@@ -124,6 +124,8 @@ func UpdateOption(c *gin.Context) {
 			})
 			return
 		}
+	case operation_setting.LogMaxRangeDaysOptionKey:
+		err = operation_setting.ValidateLogMaxRangeDays(option.Value.(string))
 	case "AutomaticDisableStatusCodes":
 		_, err = operation_setting.ParseHTTPStatusCodeRanges(option.Value.(string))
 		if err != nil {
@@ -179,6 +181,7 @@ func UpdateOption(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAudit(c, "option.update", map[string]any{"key": option.Key})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

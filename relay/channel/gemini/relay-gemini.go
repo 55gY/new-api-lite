@@ -130,6 +130,70 @@ func clampThinkingBudgetByEffort(modelName string, effort string) int {
 	return clampThinkingBudget(modelName, maxBudget)
 }
 
+// isGemini4Model reports whether the model belongs to the Gemini 4 family,
+// which takes thinkingLevel (not thinkingBudget).
+func isGemini4Model(modelName string) bool {
+	return strings.HasPrefix(strings.ToLower(modelName), "gemini-4-")
+}
+
+// gemini4LevelForEffort clamps a requested effort to the thinking levels a
+// Gemini 4 model accepts: minimal is not a level (lowest is low), and
+// xhigh/max are only supported by the neon/hydrogen families.
+func gemini4LevelForEffort(modelName, effort string) string {
+	switch effort {
+	case "minimal":
+		return "low"
+	case "xhigh", "max":
+		lower := strings.ToLower(modelName)
+		if strings.HasPrefix(lower, "gemini-4-neon") || strings.HasPrefix(lower, "gemini-4-hydrogen") {
+			return "xhigh"
+		}
+		return "high"
+	default:
+		return effort
+	}
+}
+
+// geminiLevelForEffort maps an effort to the thinking level the model takes.
+// Only the Gemini 4 family is clamped; other models keep the level verbatim.
+func geminiLevelForEffort(modelName, effort string) string {
+	if isGemini4Model(modelName) {
+		return gemini4LevelForEffort(modelName, effort)
+	}
+	return effort
+}
+
+// gemini4DefaultLevel is the thinking level a Gemini 4 model uses when
+// thinking is enabled without an explicit effort.
+func gemini4DefaultLevel(modelName string) string {
+	lower := strings.ToLower(modelName)
+	switch {
+	case strings.HasPrefix(lower, "gemini-4-argon-cyber-permissive"):
+		return "high"
+	case strings.HasPrefix(lower, "gemini-4-argon"):
+		return "medium"
+	default:
+		return ""
+	}
+}
+
+// geminiEffortFromBudget converts a thinking budget to the nearest effort
+// label, following the upstream budget-to-effort thresholds. A zero budget
+// (disabled) maps to low: Gemini 4 cannot disable thinking, so its lowest
+// level is the closest equivalent.
+func geminiEffortFromBudget(budget int) string {
+	if budget < 0 {
+		return "high"
+	}
+	if budget <= 1024 {
+		return "low"
+	}
+	if budget <= 8192 {
+		return "medium"
+	}
+	return "high"
+}
+
 func ThinkingAdaptor(geminiRequest *dto.GeminiChatRequest, info *relaycommon.RelayInfo, oaiRequest ...dto.GeneralOpenAIRequest) {
 	if model_setting.GetGeminiSettings().ThinkingAdapterEnabled {
 		modelName := info.UpstreamModelName
@@ -141,10 +205,20 @@ func ThinkingAdaptor(geminiRequest *dto.GeminiChatRequest, info *relaycommon.Rel
 			parts := strings.SplitN(modelName, "-thinking-", 2)
 			if len(parts) == 2 && parts[1] != "" {
 				if budgetTokens, err := strconv.Atoi(parts[1]); err == nil {
-					clampedBudget := clampThinkingBudget(modelName, budgetTokens)
-					geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
-						ThinkingBudget:  common.GetPointer(clampedBudget),
-						IncludeThoughts: true,
+					if isGemini4Model(modelName) {
+						// Gemini 4 takes thinkingLevel; convert the budget to
+						// the nearest effort first.
+						level := geminiLevelForEffort(modelName, geminiEffortFromBudget(budgetTokens))
+						geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
+							ThinkingLevel:   level,
+							IncludeThoughts: true,
+						}
+					} else {
+						clampedBudget := clampThinkingBudget(modelName, budgetTokens)
+						geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
+							ThinkingBudget:  common.GetPointer(clampedBudget),
+							IncludeThoughts: true,
+						}
 					}
 				}
 			}
@@ -169,7 +243,12 @@ func ThinkingAdaptor(geminiRequest *dto.GeminiChatRequest, info *relaycommon.Rel
 				geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
 					IncludeThoughts: true,
 				}
-				if geminiRequest.GenerationConfig.MaxOutputTokens != nil && *geminiRequest.GenerationConfig.MaxOutputTokens > 0 {
+				if isGemini4Model(modelName) {
+					// Gemini 4 takes thinkingLevel, not thinkingBudget.
+					if level := gemini4DefaultLevel(modelName); level != "" {
+						geminiRequest.GenerationConfig.ThinkingConfig.ThinkingLevel = level
+					}
+				} else if geminiRequest.GenerationConfig.MaxOutputTokens != nil && *geminiRequest.GenerationConfig.MaxOutputTokens > 0 {
 					budgetTokens := model_setting.GetGeminiSettings().ThinkingAdapterBudgetTokensPercentage * float64(*geminiRequest.GenerationConfig.MaxOutputTokens)
 					clampedBudget := clampThinkingBudget(modelName, int(budgetTokens))
 					geminiRequest.GenerationConfig.ThinkingConfig.ThinkingBudget = common.GetPointer(clampedBudget)
@@ -181,12 +260,18 @@ func ThinkingAdaptor(geminiRequest *dto.GeminiChatRequest, info *relaycommon.Rel
 				}
 			}
 		} else if strings.HasSuffix(modelName, "-nothinking") {
-			if !isNew25Pro {
+			if isGemini4Model(modelName) {
+				// Gemini 4 cannot disable thinking; use its lowest level.
+				geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
+					ThinkingLevel: "low",
+				}
+			} else if !isNew25Pro {
 				geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
 					ThinkingBudget: common.GetPointer(0),
 				}
 			}
 		} else if _, level, ok := reasoning.TrimEffortSuffix(info.UpstreamModelName); ok && level != "" {
+			level = geminiLevelForEffort(modelName, level)
 			geminiRequest.GenerationConfig.ThinkingConfig = &dto.GeminiThinkingConfig{
 				IncludeThoughts: true,
 				ThinkingLevel:   level,
@@ -1283,6 +1368,7 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		}
 
 		if len(geminiResponse.Candidates) == 0 && geminiResponse.PromptFeedback != nil && geminiResponse.PromptFeedback.BlockReason != nil {
+			info.PerformanceBusinessRejection = true
 			common.SetContextKey(c, constant.ContextKeyAdminRejectReason, fmt.Sprintf("gemini_block_reason=%s", *geminiResponse.PromptFeedback.BlockReason))
 		}
 
@@ -1298,6 +1384,17 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 			}
 		}
 
+		for _, candidate := range geminiResponse.Candidates {
+			if candidate.FinishReason == nil || *candidate.FinishReason == "" || *candidate.FinishReason == "FINISH_REASON_UNSPECIFIED" {
+				continue
+			}
+			switch *candidate.FinishReason {
+			case "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT", "IMAGE_RECITATION":
+				info.PerformanceBusinessRejection = true
+			}
+			info.StreamStatus.MarkCompleted()
+		}
+
 		// 更新使用量统计
 		if geminiResponse.UsageMetadata.TotalTokenCount != 0 {
 			mappedUsage := buildUsageFromGeminiMetadata(geminiResponse.UsageMetadata, info.GetEstimatePromptTokens())
@@ -1308,6 +1405,7 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 			sr.Stop(fmt.Errorf("gemini callback stopped"))
 		}
 	})
+	info.StreamStatus.RequireTerminal()
 
 	if imageCount != 0 {
 		if usage.CompletionTokens == 0 {
@@ -1447,6 +1545,7 @@ func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.R
 
 		var newAPIError *types.NewAPIError
 		if geminiResponse.PromptFeedback != nil && geminiResponse.PromptFeedback.BlockReason != nil {
+			info.PerformanceBusinessRejection = true
 			common.SetContextKey(c, constant.ContextKeyAdminRejectReason, fmt.Sprintf("gemini_block_reason=%s", *geminiResponse.PromptFeedback.BlockReason))
 			newAPIError = types.NewOpenAIError(
 				errors.New("request blocked by Gemini API: "+*geminiResponse.PromptFeedback.BlockReason),

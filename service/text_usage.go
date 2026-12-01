@@ -7,11 +7,9 @@ import (
 	"github.com/55gY/new-api-lite/dto"
 	"github.com/55gY/new-api-lite/logger"
 	"github.com/55gY/new-api-lite/model"
-	perfmetrics "github.com/55gY/new-api-lite/pkg/perf_metrics"
 	relaycommon "github.com/55gY/new-api-lite/relay/common"
 	"github.com/55gY/new-api-lite/types"
 
-	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
 )
 
@@ -82,7 +80,6 @@ func PostTextUsage(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dt
 		Group:            relayInfo.UsingGroup,
 		Other:            other,
 	})
-	gopool.Go(func() {
-		perfmetrics.RecordRelaySample(relayInfo, true, int64(stats.CompletionTokens))
-	})
+	// 输出 token 由请求边界的 RecordRelayResult 统一采样，此处只写字段。
+	relayInfo.PerformanceOutputTokens = int64(stats.CompletionTokens)
 }

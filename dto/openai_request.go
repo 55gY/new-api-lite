@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"mime"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/55gY/new-api-lite/common"
@@ -215,12 +216,37 @@ func (r *GeneralOpenAIRequest) ToMap() map[string]any {
 	return result
 }
 
+// IsGPT5PlusModel reports whether the model belongs to the GPT-5 generation
+// or later, matching by major version (gpt-<n>, n >= 5) instead of
+// enumerating model names: gpt-5, gpt-5.1-codex-max, gpt-6-astra,
+// gpt-6-sol, gpt-6.2-sol and future generations all match; gpt-4o and
+// gpt-4.5-preview do not.
+func IsGPT5PlusModel(modelName string) bool {
+	rest, ok := strings.CutPrefix(modelName, "gpt-")
+	if !ok {
+		return false
+	}
+	i := 0
+	for i < len(rest) && rest[i] >= '0' && rest[i] <= '9' {
+		i++
+	}
+	if i == 0 {
+		return false
+	}
+	// The major version must end at a boundary (end, "-" or ".").
+	if i < len(rest) && rest[i] != '-' && rest[i] != '.' {
+		return false
+	}
+	major, err := strconv.Atoi(rest[:i])
+	return err == nil && major >= 5
+}
+
 func (r *GeneralOpenAIRequest) GetSystemRoleName() string {
 	if strings.HasPrefix(r.Model, "o") {
 		if !strings.HasPrefix(r.Model, "o1-mini") && !strings.HasPrefix(r.Model, "o1-preview") {
 			return "developer"
 		}
-	} else if strings.HasPrefix(r.Model, "gpt-5") {
+	} else if IsGPT5PlusModel(r.Model) {
 		return "developer"
 	}
 	return "system"

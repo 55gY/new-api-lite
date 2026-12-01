@@ -16,6 +16,16 @@ import (
 var RDB *redis.Client
 var RedisEnabled = true
 
+// RedisAvailable reports whether Redis can actually be used right now.
+// RedisEnabled defaults to true and is only set to false by InitRedisClient
+// when REDIS_CONN_STRING is unset, so a process that never calls
+// InitRedisClient (e.g. a test binary) sees RedisEnabled=true with RDB=nil;
+// dispatching to a Redis branch in that state panics on the nil client.
+// Rate-limit (and other) dispatch must check this, not RedisEnabled alone.
+func RedisAvailable() bool {
+	return RedisEnabled && RDB != nil
+}
+
 func RedisKeyCacheSeconds() int {
 	return SyncFrequency
 }

@@ -95,17 +95,28 @@ func Distribute() func(c *gin.Context) {
 
 				if modelRequest.Model != model.AutoModelName {
 					if preferredChannelID, found := service.GetPreferredChannelByAffinity(c, modelRequest.Model, usingGroup); found {
+						affinityUsable := false
 						preferred, err := model.CacheGetChannel(preferredChannelID)
 						if err == nil && preferred != nil {
 							if preferred.Status != common.ChannelStatusEnabled {
 								if service.ShouldSkipRetryAfterChannelAffinityFailure(c) {
+									// Affinity channel is disabled and the session
+									// is strict: drop the stale entry (unless kept)
+									// before aborting, like upstream.
+									if !service.ShouldKeepChannelAffinityOnChannelDisabled() {
+										service.ClearCurrentChannelAffinityCache(c)
+									}
 									abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorAffinityChannelDisabled))
 									return
 								}
 							} else if model.IsChannelEnabledForGroupModel("", modelRequest.Model, preferred.Id) {
 								channel = preferred
 								service.MarkChannelAffinityUsed(c, "", preferred.Id)
+								affinityUsable = true
 							}
+						}
+						if !affinityUsable && !service.ShouldKeepChannelAffinityOnChannelDisabled() {
+							service.ClearCurrentChannelAffinityCache(c)
 						}
 					}
 				}
@@ -131,6 +142,12 @@ func Distribute() func(c *gin.Context) {
 						return
 					}
 					if channel == nil {
+						if !model.IsModelConfiguredForGroups(nil, modelRequest.Model) {
+							// 模型在任何分组都未配置：404（rc.52 #8480）。
+							abortWithOpenAiMessage(c, http.StatusNotFound, i18n.T(c, i18n.MsgDistributorModelNotFound, map[string]any{"Model": modelRequest.Model}), types.ErrorCodeModelNotFound)
+							return
+						}
+						// 模型已配置，但渠道暂不可用：仍返回 503。
 						abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorNoAvailableChannel, map[string]any{"Group": "", "Model": modelRequest.Model}), types.ErrorCodeModelNotFound)
 						return
 					}

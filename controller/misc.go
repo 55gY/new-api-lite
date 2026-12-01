@@ -12,6 +12,7 @@ import (
 	"github.com/55gY/new-api-lite/model"
 	"github.com/55gY/new-api-lite/setting"
 	"github.com/55gY/new-api-lite/setting/console_setting"
+	"github.com/55gY/new-api-lite/setting/operation_setting"
 	"github.com/55gY/new-api-lite/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
@@ -56,6 +57,8 @@ func GetStatus(c *gin.Context) {
 		"turnstile_site_key":        common.TurnstileSiteKey,
 		"enable_batch_update":       common.BatchUpdateEnabled,
 		"enable_data_export":        common.DataExportEnabled,
+		"log_export_enabled":        operation_setting.GetLogSetting().UserExportEnabled,
+		"log_max_range_days":        operation_setting.GetLogSetting().MaxRangeDays,
 		"data_export_default_time":  common.DataExportDefaultTime,
 		"default_collapse_sidebar":  common.DefaultCollapseSidebar,
 		"register_enabled":          common.RegisterEnabled,

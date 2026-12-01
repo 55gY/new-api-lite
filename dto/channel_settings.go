@@ -7,7 +7,20 @@ type ChannelSettings struct {
 	PassThroughBodyEnabled bool   `json:"pass_through_body_enabled,omitempty"`
 	SystemPrompt           string `json:"system_prompt,omitempty"`
 	SystemPromptOverride   bool   `json:"system_prompt_override,omitempty"`
+	// HTTPProtocol 控制本渠道出站 HTTP 版本协商："auto"（默认）或 "http1"。
+	HTTPProtocol string `json:"http_protocol,omitempty"`
+	// HTTP2ConnectionShards 把 HTTP/2 流量分散到 N 条独立传输上（1-8），
+	// 0/未设为 1；HTTPProtocol 为 "http1" 时忽略。
+	HTTP2ConnectionShards int `json:"http2_connection_shards,omitempty"`
+	// TLSInsecureSkipVerify 接受校验失败的上游证书（仅本渠道）。
+	TLSInsecureSkipVerify bool `json:"tls_insecure_skip_verify,omitempty"`
 }
+
+const (
+	HTTPProtocolAuto         = "auto"
+	HTTPProtocolHTTP1        = "http1"
+	MaxHTTP2ConnectionShards = 8
+)
 
 type VertexKeyType string
 
@@ -28,6 +41,7 @@ type ChannelOtherSettings struct {
 	VertexKeyType                         VertexKeyType `json:"vertex_key_type,omitempty"` // "json" or "api_key"
 	OpenRouterEnterprise                  *bool         `json:"openrouter_enterprise,omitempty"`
 	ClaudeBetaQuery                       bool          `json:"claude_beta_query,omitempty"`         // Claude 渠道是否强制追加 ?beta=true
+	OllamaOpenAIChat                      bool          `json:"ollama_openai_chat,omitempty"`        // Ollama 渠道是否用 OpenAI 兼容 /v1/chat/completions 代替原生 /api/chat
 	AllowServiceTier                      bool          `json:"allow_service_tier,omitempty"`        // 是否允许 service_tier 透传（默认过滤以避免额外计费）
 	AllowInferenceGeo                     bool          `json:"allow_inference_geo,omitempty"`       // 是否允许 inference_geo 透传（仅 Claude，默认过滤以满足数据驻留合规
 	AllowSpeed                            bool          `json:"allow_speed,omitempty"`               // 是否允许 speed 透传（仅 Claude，默认过滤以避免意外切换推理速度模式）

@@ -81,7 +81,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 	defer func() {
 		if newAPIError != nil {
-			logger.LogError(c, fmt.Sprintf("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
+			service.RecordRequestPolicyTermination(c, newAPIError)
+			errMsg := fmt.Sprintf("relay error: %s", common.LocalLogPreview(newAPIError.Error()))
+			if trail := service.FormatPolicyDecisionTrail(c); trail != "" {
+				errMsg += " | policy: " + trail
+			}
+			logger.LogError(c, errMsg)
 			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
 			switch relayFormat {
 			case types.RelayFormatOpenAIRealtime:
@@ -114,6 +119,27 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	if err != nil {
 		newAPIError = types.NewError(err, types.ErrorCodeGenRelayInfoFailed)
 		return
+	}
+
+	// 健康采样统一在请求边界做一次，与重试次数无关。
+	defer func() {
+		recovered := recover()
+		resultErr := newAPIError
+		if recovered != nil {
+			resultErr = types.NewError(fmt.Errorf("relay panic: %v", recovered), types.ErrorCodeBadResponse)
+		}
+		if relayFormat != types.RelayFormatOpenAIRealtime {
+			perfmetrics.RecordRelayResult(c.Request.Context(), relayInfo, resultErr)
+		}
+		if recovered != nil {
+			panic(recovered)
+		}
+	}()
+
+	// Claude 流式在请求准备/重试期也需要保活，doRequest 内的保活会复用它。
+	if relayFormat == types.RelayFormatClaude && relayInfo.IsStream && operation_setting.GetGeneralSetting().PingIntervalEnabled {
+		stopKeepAlive := helper.StartStreamKeepAlive(c, time.Duration(operation_setting.GetGeneralSetting().PingIntervalSeconds)*time.Second)
+		defer stopKeepAlive()
 	}
 
 	needSensitiveCheck := setting.ShouldCheckPromptSensitive()
@@ -157,6 +183,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	relayInfo.LastError = nil
 
 	for {
+		// 每轮重试用全新的流状态与采样字段，上一轮的终态不能带到下一轮。
+		relayInfo.StreamStatus = nil
+		relayInfo.PerformanceBusinessRejection = false
+		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.RetryIndex = retryParam.GetActualRetry()
 		if retryParam.IsMappedPhase {
 			relayInfo.RetryIndex = retryParam.GetMappedRetry()
@@ -208,6 +238,14 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 
 		if newAPIError == nil {
+			service.MarkRequestPolicySuccess(c, relayInfo.StreamStatus)
+			// 被动监测：真实请求成功即证明渠道恢复。若本次走的是被自动禁用
+			// 的渠道（指定渠道直连），且开了自动恢复，按 ShouldEnableChannel
+			// 恢复它；不发任何探测流量，开关默认关闭。
+			if service.ShouldEnableChannel(nil, channel.Status) {
+				service.EnableChannel(channel.Id, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.Name)
+				common.SysLog(fmt.Sprintf("通道「%s」（#%d）真实请求成功，已被动恢复为启用", channel.Name, channel.Id))
+			}
 			if retryParam.ModelName == model.AutoModelName && retryParam.SelectedModelName != "" {
 				model.RecordAutoModelSuccess(relayInfo.TokenGroup, channel.Id, retryParam.SelectedModelName)
 			}
@@ -229,7 +267,19 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if retryParam.IsMappedPhase {
 			remainingRetries = common.RetryTimes - retryParam.GetMappedRetry()
 		}
-		if !shouldRetry(c, newAPIError, remainingRetries) {
+		retry := shouldRetry(c, newAPIError, remainingRetries)
+		decision := service.PolicyDecision{Action: "stop", Reason: "no_retry", Source: "system"}
+		if retry {
+			decision = service.PolicyDecision{Action: "retry", Reason: "retry_status_matched", Source: "system"}
+		} else if service.ShouldSkipRetryAfterChannelAffinityFailure(c) {
+			decision.Reason = "strict_session"
+			decision.Source = "session_rule"
+		} else if remainingRetries <= 0 {
+			decision.Reason = "attempt_budget_exhausted"
+			decision.Source = "global"
+		}
+		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)
+		if !retry {
 			break
 		}
 
@@ -245,11 +295,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		retryLogStr := fmt.Sprintf("重试：%s", strings.Trim(strings.Join(strings.Fields(fmt.Sprint(useChannel)), "->"), "[]"))
 		logger.LogInfo(c, retryLogStr)
 	}
-	if newAPIError != nil {
-		gopool.Go(func() {
-			perfmetrics.RecordRelaySample(relayInfo, false, 0)
-		})
-	}
+	// 失败采样由请求边界的 RecordRelayResult 统一做，此处不再重复记。
 }
 
 var upgrader = websocket.Upgrader{
@@ -300,12 +346,14 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 		if !autoBan {
 			autoBanInt = 0
 		}
-		return &model.Channel{
+		channel := &model.Channel{
 			Id:      c.GetInt("channel_id"),
 			Type:    c.GetInt("channel_type"),
 			Name:    c.GetString("channel_name"),
 			AutoBan: &autoBanInt,
-		}, nil
+		}
+		service.RequestPolicy(c).BeginAttempt(channel, info.UsingGroup)
+		return channel, nil
 	}
 	channel, selectGroup, err := service.CacheGetRandomSatisfiedChannel(retryParam)
 
@@ -316,6 +364,7 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 		return nil, types.NewError(fmt.Errorf("分组 %s 下模型 %s 的可用渠道不存在（retry）", selectGroup, info.OriginModelName), types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
 	}
 
+	service.RequestPolicy(c).BeginAttempt(channel, selectGroup)
 	newAPIError := middleware.SetupContextForSelectedChannel(c, channel, info.OriginModelName)
 	if newAPIError != nil {
 		return nil, newAPIError
@@ -359,12 +408,13 @@ func shouldRetry(c *gin.Context, openaiErr *types.NewAPIError, retryTimes int) b
 }
 
 func processChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError) {
-	logger.LogError(c, fmt.Sprintf("channel error (channel #%d, status code: %d): %s", channelError.ChannelId, err.StatusCode, common.LocalLogPreview(err.Error())))
+	logger.LogError(c, fmt.Sprintf("channel error (channel #%d, status code: %d): %s", channelError.ChannelId, err.StatusCode, common.LocalLogPreview(err.MaskSensitiveErrorWithStatusCode(relaycommon.UpstreamAddresses(c)...))))
 	// 不要使用context获取渠道信息，异步处理时可能会出现渠道信息不一致的情况
 	// do not use context to get channel info, there may be inconsistent channel info when processing asynchronously
 	if service.ShouldDisableChannel(err) && channelError.AutoBan {
+		reason := err.MaskSensitiveErrorWithStatusCode(relaycommon.UpstreamAddresses(c)...)
 		gopool.Go(func() {
-			service.DisableChannel(channelError, err.ErrorWithStatusCode())
+			service.DisableChannel(channelError, reason)
 		})
 	}
 
@@ -400,7 +450,7 @@ func processChannelError(c *gin.Context, channelError types.ChannelError, err *t
 			startTime = time.Now()
 		}
 		useTimeSeconds := int(time.Since(startTime).Seconds())
-		model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
+		model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(relaycommon.UpstreamAddresses(c)...), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
 	}
 
 }

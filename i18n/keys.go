@@ -255,5 +255,6 @@ const (
 	MsgDistributorGroupAccessDenied       = "distributor.group_access_denied"
 	MsgDistributorGetChannelFailed        = "distributor.get_channel_failed"
 	MsgDistributorNoAvailableChannel      = "distributor.no_available_channel"
+	MsgDistributorModelNotFound           = "distributor.model_not_found"
 	MsgDistributorInvalidParseModel       = "distributor.invalid_request_parse_model"
 )

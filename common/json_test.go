@@ -41,3 +41,18 @@ func TestJsonRawMessageToString(t *testing.T) {
 		})
 	}
 }
+
+func TestUnmarshalUseNumberPreservesBigIntegers(t *testing.T) {
+	var parsed map[string]any
+	require.NoError(t, UnmarshalUseNumber([]byte(`{"big":9007199254740993,"small":1}`), &parsed))
+	data, err := Marshal(parsed)
+	require.NoError(t, err)
+	require.Contains(t, string(data), "9007199254740993")
+
+	// 对照：普通 Unmarshal 把数字解成 float64，超过 2^53 的整数会丢精度。
+	var lossy map[string]any
+	require.NoError(t, Unmarshal([]byte(`{"big":9007199254740993}`), &lossy))
+	lossyData, err := Marshal(lossy)
+	require.NoError(t, err)
+	require.NotContains(t, string(lossyData), "9007199254740993")
+}

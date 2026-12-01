@@ -98,7 +98,10 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 				logger.LogDebug(c, "requestBody: %s", debugBytes)
 			}
 		}
-		requestBody = common.ReaderOnly(storage)
+		replayable := common.NewReplayableBodyReader(storage)
+		requestBody = replayable
+		info.UpstreamRequestBodySize = replayable.Size()
+		info.UpstreamRequestGetBody = replayable.NewReader
 	} else {
 		convertedRequest, err := adaptor.ConvertOpenAIRequest(c, info, request)
 		if err != nil {

@@ -2,12 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
+	_ "embed"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/55gY/new-api-lite/common"
@@ -30,8 +36,15 @@ import (
 	_ "net/http/pprof"
 )
 
+//go:embed VERSION
+var versionFileContent string
+
 func main() {
 	startTime := time.Now()
+
+	// D6：把仓库 VERSION 文件内容交给 common 做版本解析兜底，
+	// 使不带 ldflags 的本地构建也不再报告 v0.0.0。
+	common.SetEmbeddedVersion(versionFileContent)
 
 	err := InitResources()
 	if err != nil {
@@ -100,9 +113,13 @@ func main() {
 		model.InitBatchUpdater()
 	}
 
+	// HOST 环境变量设置监听地址（D5，对照上游 rc.50 #8269）：
+	// 为空时监听全部地址（与此前 JoinHostPort("", port) 一致）。
+	host := os.Getenv("HOST")
+
 	if os.Getenv("ENABLE_PPROF") == "true" {
 		gopool.Go(func() {
-			log.Println(http.ListenAndServe("0.0.0.0:8005", nil))
+			log.Println(http.ListenAndServe(net.JoinHostPort(host, "8005"), nil))
 		})
 		go common.Monitor()
 		common.SysLog("pprof enabled")
@@ -160,10 +177,37 @@ func main() {
 	// Log startup success message
 	common.LogStartupSuccess(startTime, port)
 
-	err = server.Run(":" + port)
-	if err != nil {
-		common.FatalLog("failed to start HTTP server: " + err.Error())
+	srv := &http.Server{
+		Addr:    net.JoinHostPort(host, port),
+		Handler: server,
 	}
+
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			common.FatalLog("failed to start HTTP server: " + err.Error())
+		}
+	}()
+
+	time.Sleep(100 * time.Millisecond)
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	sig := <-quit
+	common.SysLog(fmt.Sprintf("received signal: %v, shutting down...", sig))
+
+	// SSE 流可能持续数分钟；先等在途流式回复写完，超时才强制退出，
+	// 重启时减少中断的流式回复。
+	shutdownTimeout := time.Duration(common.GetEnvOrDefault("SHUTDOWN_TIMEOUT_SECONDS", 120)) * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		common.SysError(fmt.Sprintf("server forced to shutdown: %v", err))
+	}
+	// 内存中的看板用量数据落库，避免重启丢失未落库数据。
+	// 上游同位置调 SaveQuotaDataCache，那是计费侧缓存，lite 已删计费，
+	// 这里只落 lite 保留的用量统计缓存。
+	model.SaveUsageDataCache()
+	common.SysLog("server exited")
 }
 
 func InjectUmamiAnalytics(indexPage *[]byte) {

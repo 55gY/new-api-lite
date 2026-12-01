@@ -132,8 +132,8 @@ type RelayInfo struct {
 	// http.Request.ContentLength manually (net/http only auto-detects it for
 	// *bytes.Reader/Buffer/strings.Reader). 0 means "let net/http decide".
 	UpstreamRequestBodySize int64
-	// UpstreamRequestGetBody returns a fresh reader for retryable JSON request
-	// bodies. It is nil for streamed or multipart requests.
+	// UpstreamRequestGetBody returns a fresh reader for retryable request
+	// bodies (JSON or pass-through). It is nil for streamed or multipart requests.
 	UpstreamRequestGetBody func() (io.ReadCloser, error)
 
 	Request dto.Request
@@ -146,6 +146,13 @@ type RelayInfo struct {
 	FinalRequestRelayFormat types.RelayFormat
 
 	StreamStatus *StreamStatus
+
+	// PerformanceOutputTokens 由用量结算处写入，在请求边界被统一健康采样
+	// 一次性取走，与结算成功与否无关。
+	PerformanceOutputTokens int64
+	// PerformanceBusinessRejection 由 adaptor 在内容拒绝/安全拦截时标记，
+	// 此类请求不计入健康采样。
+	PerformanceBusinessRejection bool
 
 	ThinkingContentInfo
 	TokenCountMeta
@@ -384,6 +391,8 @@ var streamSupportedChannels = map[int]bool{
 	constant.ChannelTypeMoonshot:    true,
 	constant.ChannelTypeMiniMax:     true,
 	constant.ChannelTypeSiliconFlow: true,
+	constant.ChannelTypeNewAPI:      true,
+	constant.ChannelTypeSub2API:     true,
 }
 
 func GenRelayInfoWs(c *gin.Context, ws *websocket.Conn) *RelayInfo {

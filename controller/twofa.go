@@ -121,6 +121,7 @@ func Setup2FA(c *gin.Context) {
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, "开始设置两步验证")
+	recordUserSecurityAudit(c, userId, "user.2fa_setup", nil)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -193,6 +194,7 @@ func Enable2FA(c *gin.Context) {
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, "成功启用两步验证")
+	recordUserSecurityAudit(c, userId, "user.2fa_enable", nil)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -301,6 +303,7 @@ func Get2FAStatus(c *gin.Context) {
 		}
 	}
 
+	recordUserSecurityAudit(c, userId, "user.2fa_disable_self", nil)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -384,6 +387,7 @@ func RegenerateBackupCodes(c *gin.Context) {
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, "重新生成两步验证备用码")
+	recordUserSecurityAudit(c, userId, "user.2fa_backup_codes", nil)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -550,6 +554,7 @@ func AdminDisable2FA(c *gin.Context) {
 	}
 	model.RecordLogWithAdminInfo(userId, model.LogTypeManage,
 		"管理员强制禁用了用户的两步验证", adminInfo)
+	recordManageAuditFor(c, userId, "user.2fa_disable", nil)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

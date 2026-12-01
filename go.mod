@@ -1,7 +1,7 @@
 module github.com/55gY/new-api-lite
 
-// +heroku goVersion go1.18
-go 1.25.1
+// +heroku goVersion go1.26.10
+go 1.26.10
 
 require (
 	github.com/andybalholm/brotli v1.1.1

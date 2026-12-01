@@ -34,6 +34,7 @@ export const DEFAULT_ADMIN_CONFIG = {
     enabled: true,
     detail: true,
     token: true,
+    'access-token': true,
     log: true,
   },
   personal: {
@@ -45,6 +46,7 @@ export const DEFAULT_ADMIN_CONFIG = {
     channel: true,
     user: true,
     setting: true,
+    audit: true,
   },
 };
 

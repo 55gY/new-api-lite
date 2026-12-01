@@ -12,6 +12,7 @@ import (
 	"github.com/55gY/new-api-lite/model"
 	relaycommon "github.com/55gY/new-api-lite/relay/common"
 	"github.com/55gY/new-api-lite/setting/perf_metrics_setting"
+	"github.com/55gY/new-api-lite/types"
 )
 
 var hotBuckets sync.Map
@@ -24,8 +25,14 @@ func Init() {
 	go flushLoop()
 }
 
-func RecordRelaySample(info *relaycommon.RelayInfo, success bool, outputTokens int64) {
+// RecordRelayResult samples one finished relay exactly once, at the request
+// boundary, regardless of how many channel attempts it took.
+func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr *types.NewAPIError) {
 	if info == nil {
+		return
+	}
+	outcome := ClassifyRelayOutcome(ctx, info, apiErr)
+	if outcome == OutcomeIgnored {
 		return
 	}
 	now := time.Now()
@@ -48,8 +55,8 @@ func RecordRelaySample(info *relaycommon.RelayInfo, success bool, outputTokens i
 		LatencyMs:    latencyMs,
 		TtftMs:       ttftMs,
 		HasTtft:      hasTtft,
-		Success:      success,
-		OutputTokens: outputTokens,
+		Success:      outcome == OutcomeSuccess,
+		OutputTokens: info.PerformanceOutputTokens,
 		GenerationMs: generationMs,
 	})
 }

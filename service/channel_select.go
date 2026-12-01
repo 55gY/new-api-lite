@@ -112,6 +112,13 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 	if param.IsMappedPhase {
 		retry = param.GetMappedRetry()
 	}
+	// Affinity consumes an attempt, but does not visit a normal priority tier:
+	// the retry after an affinity failure starts from the highest priority.
+	if param.Ctx != nil {
+		if affinityRetryOffset := param.Ctx.GetInt(ginKeyChannelAffinityRetryOffset); affinityRetryOffset > 0 {
+			retry = max(retry-affinityRetryOffset, 0)
+		}
+	}
 	if param.ModelName == model.AutoModelName {
 		if param.AutoTried == nil {
 			param.AutoTried = make(map[string]struct{})

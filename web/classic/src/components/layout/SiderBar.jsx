@@ -35,8 +35,10 @@ const routerMap = {
   home: '/',
   channel: '/console/channel',
   token: '/console/token',
+  'access-token': '/console/access-token',
   user: '/console/user',
   log: '/console/log',
+  audit: '/console/audit',
   setting: '/console/setting',
   detail: '/console',
   playground: '/console/playground',
@@ -77,6 +79,11 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         text: t('令牌管理'),
         itemKey: 'token',
         to: '/token',
+      },
+      {
+        text: t('命名令牌'),
+        itemKey: 'access-token',
+        to: '/access-token',
       },
       {
         text: t('使用日志'),
@@ -124,6 +131,12 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         text: t('用户管理'),
         itemKey: 'user',
         to: '/user',
+        className: isAdmin() ? '' : 'tableHiddle',
+      },
+      {
+        text: t('审计日志'),
+        itemKey: 'audit',
+        to: '/audit',
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {

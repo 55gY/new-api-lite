@@ -342,6 +342,27 @@ func GetAllEnableAbilities() []Ability {
 	DB.Find(&abilities, "enabled = ?", true)
 	return abilities
 }
+
+// IsModelConfiguredForGroups 检查模型是否在指定分组（为空表示全部的分
+// 组）中有能力配置，含已禁用渠道的能力行。对应上游 rc.52 #8480：仅当
+// 模型在任何分组都未配置时，分发才返回 404；已配置但渠道暂不可用
+// （含渠道被手动/自动禁用，能力行随之 enabled=false）时仍返回 503。
+// 上游还用 ratio_setting.RoutingMatchModelName 做模型名归一化，那是已删
+// 除的倍率子系统的一部分，lite 不引入；此处只做精确模型名匹配。
+func IsModelConfiguredForGroups(groups []string, modelName string) bool {
+	if strings.TrimSpace(modelName) == "" {
+		return false
+	}
+	query := DB.Model(&Ability{}).Where("model = ?", modelName)
+	if len(groups) > 0 {
+		query = query.Where(commonGroupCol+" IN ?", groups)
+	}
+	var models []string
+	if err := query.Select("model").Limit(1).Find(&models).Error; err != nil {
+		return false
+	}
+	return len(models) > 0
+}
 func GetChannel(group string, model string, retry int) (*Channel, error) {
 	directAbilities, err := getCandidateAbilities(group, model)
 	if err != nil {

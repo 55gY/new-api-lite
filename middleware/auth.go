@@ -38,8 +38,9 @@ func authHelper(c *gin.Context, minRole int) {
 	id := session.Get("id")
 	status := session.Get("status")
 	useAccessToken := false
+	var accessTokenLookup *dashboardAccessTokenLookup
 	if username == nil {
-		// Check access token
+		// Check access token (legacy users.access_token or named nap_ token)
 		accessToken := c.Request.Header.Get("Authorization")
 		if accessToken == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{
@@ -49,13 +50,19 @@ func authHelper(c *gin.Context, minRole int) {
 			c.Abort()
 			return
 		}
-		user, authErr := model.ValidateAccessToken(accessToken)
-		if authErr != nil {
-			if errors.Is(authErr, model.ErrDatabase) {
-				common.SysLog("ValidateAccessToken database error: " + authErr.Error())
+		lookup := lookupDashboardAccessToken(accessToken)
+		accessTokenLookup = lookup
+		if lookup.err != nil {
+			if errors.Is(lookup.err, model.ErrDatabase) {
+				common.SysLog("lookupDashboardAccessToken database error: " + lookup.err.Error())
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"message": common.TranslateMessage(c, i18n.MsgDatabaseError),
+				})
+			} else if errors.Is(lookup.err, model.ErrAccessTokenExpired) {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgTokenInvalid),
 				})
 			} else {
 				c.JSON(http.StatusOK, gin.H{
@@ -66,6 +73,7 @@ func authHelper(c *gin.Context, minRole int) {
 			c.Abort()
 			return
 		}
+		user := lookup.user
 		if user != nil && user.Username != "" {
 			if !validUserInfo(user.Username, user.Role) {
 				c.JSON(http.StatusOK, gin.H{
@@ -151,7 +159,101 @@ func authHelper(c *gin.Context, minRole int) {
 	c.Set("user_group", session.Get("group"))
 	c.Set("use_access_token", useAccessToken)
 
+	// 管理/root 写操作审计兜底：内聚在鉴权链路里，保证任何经过 AdminAuth/RootAuth
+	// 的写接口都会自动留痕（无需在路由上单独挂审计中间件，避免漏挂）。
+	// handler 内手动埋点者会设置 ContextKeyAuditLogged，finishAdminAudit 据此跳过。
+	var auditWriter *auditResponseWriter
+	if minRole >= common.RoleAdminUser {
+		auditWriter = beginAdminAudit(c)
+	}
+
+	// 命名 access token：暴露授权、按路由规则强制 scope、刷新最后使用时间，
+	// 并为本次请求准备一条访问审计记录（c.Next() 之后落库）。
+	var accessAuditEntry *model.AuditLog
+	if useAccessToken && accessTokenLookup != nil {
+		setAccessTokenContext(c, accessTokenLookup)
+		if !enforceAccessTokenRoute(c, accessTokenLookup, true) {
+			return
+		}
+		if !accessTokenLookup.legacy {
+			if err := model.TouchUserAccessToken(accessTokenLookup.token.Id, c.ClientIP(), common.GetTimestamp()); err != nil {
+				common.SysLog("failed to touch access token: " + err.Error())
+			}
+		}
+		accessAuditEntry = &model.AuditLog{
+			UserId: c.GetInt("id"), Username: c.GetString("username"), ActorRole: c.GetInt("role"),
+			Category: model.AuditCategoryAccessToken, AuthMethod: "access_token",
+			TokenRef: accessTokenLookup.ref, CreatedAt: common.GetTimestamp(),
+			EventId: common.GetUUID(),
+		}
+	}
+
 	c.Next()
+
+	finishAdminAudit(c, auditWriter)
+	if accessAuditEntry != nil {
+		accessAuditEntry.Status = c.Writer.Status()
+		accessAuditEntry.Success = accessAuditEntry.Status < 400
+		model.RecordAuditLog(c, *accessAuditEntry)
+	}
+}
+
+// dashboardAccessTokenLookup 是本次面板请求所用的访问令牌（含旧版）。
+type dashboardAccessTokenLookup struct {
+	ref    string
+	legacy bool
+	token  *model.UserAccessToken // 命名令牌；旧版为 nil
+	user   *model.User
+	err    error
+}
+
+// lookupDashboardAccessToken 解析 Authorization 头：nap_ 开头为命名令牌
+// （只存 SHA-256 指纹），其余走旧版 users.access_token。
+func lookupDashboardAccessToken(raw string) *dashboardAccessTokenLookup {
+	raw = strings.TrimSpace(raw)
+	if strings.HasPrefix(raw, "Bearer ") || strings.HasPrefix(raw, "bearer ") {
+		raw = strings.TrimSpace(raw[7:])
+	}
+	lookup := &dashboardAccessTokenLookup{ref: model.AccessTokenFingerprint(raw)}
+	if !strings.HasPrefix(raw, model.AccessTokenPrefix) {
+		lookup.legacy = true
+		legacyUser, err := model.ValidateAccessToken(raw)
+		if err != nil {
+			lookup.err = err
+			return lookup
+		}
+		if legacyUser == nil || legacyUser.Id <= 0 {
+			lookup.err = errors.New("invalid access token")
+			return lookup
+		}
+		lookup.user = legacyUser
+		return lookup
+	}
+	token, err := model.FindUserAccessTokenByHash(lookup.ref)
+	if err != nil {
+		lookup.err = err
+		return lookup
+	}
+	if token == nil {
+		lookup.err = errors.New("invalid access token")
+		return lookup
+	}
+	lookup.token = token
+	user, err := model.GetUserById(token.UserId, false)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// 用户已删，令牌随之失效（与 R2 的 relay 侧处理一致）。
+			lookup.err = errors.New("invalid access token")
+			return lookup
+		}
+		lookup.err = fmt.Errorf("%w: %v", model.ErrDatabase, err)
+		return lookup
+	}
+	lookup.user = user
+	if token.Expired(common.GetTimestamp()) {
+		lookup.err = model.ErrAccessTokenExpired
+	}
+	return lookup
 }
 
 func TryUserAuth() func(c *gin.Context) {
@@ -247,6 +349,15 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 
 		userCache, err := model.GetUserCache(token.UserId)
 		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// 用户已删除，但其 API 令牌仍在库中；令牌随之失效，返回 401 而非 500。
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgTokenInvalid),
+				})
+				c.Abort()
+				return
+			}
 			common.SysLog(fmt.Sprintf("TokenAuthReadOnly GetUserCache error for user %d: %v", token.UserId, err))
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"success": false,
@@ -361,6 +472,12 @@ func TokenAuth() func(c *gin.Context) {
 
 		userCache, err := model.GetUserCache(token.UserId)
 		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// 用户已删除，但其 API 令牌仍在库中；令牌随之失效，返回 401 而非 500。
+				abortWithOpenAiMessage(c, http.StatusUnauthorized,
+					common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
+			}
 			common.SysLog(fmt.Sprintf("TokenAuth GetUserCache error for user %d: %v", token.UserId, err))
 			abortWithOpenAiMessage(c, http.StatusInternalServerError,
 				common.TranslateMessage(c, i18n.MsgDatabaseError))

@@ -132,6 +132,48 @@ func RecordLogWithAdminInfo(userId int, logType int, content string, adminInfo m
 	}
 }
 
+// RecordLoginLog writes new login events to the independent audit table.
+// username 由调用方传入（登录流程已持有用户对象），避免额外的数据库查询。
+// content 为英文兜底文本（用于导出）；action+params 供前端本地化渲染。
+// other 包含 login_method、user_agent 等结构化信息。
+func RecordLoginLog(userId, actorRole int, username string, content string, ip string, action string, params map[string]any, other AuditOther, request ...*gin.Context) {
+	other.Op = &AuditOperation{Action: action, Params: params}
+	var c *gin.Context
+	if len(request) > 0 {
+		c = request[0]
+	}
+	RecordAuditLog(c, AuditLog{UserId: userId, Username: username, ActorRole: actorRole, Category: AuditCategoryLogin, Action: action, Content: content, Ip: ip, Other: other, Success: true})
+}
+
+// RecordOperationAuditLog writes new operation/security events to the audit table.
+// logUserId 为日志归属者，管理审计日志应归属实际操作者；目标资源/用户放入
+// action params。username 内部按 logUserId 查询。content 为英文兜底文本（供导出使用）。
+// action+params 写入 Other.op，供前端本地化渲染（普通用户可见，不含敏感信息）。
+// adminInfo 存放操作者身份（写入 Other.admin_info，普通用户查询时剥离）；
+// auditInfo 存放路由/方法/结果等中间件兜底信息（写入 Other.audit_info，普通用户查询时剥离）。
+func RecordOperationAuditLog(logUserId, actorRole int, content string, ip string, action string, params map[string]any, adminInfo *AuditAdminInfo, auditInfo *AuditRequestInfo, request ...*gin.Context) {
+	username, _ := GetUsernameById(logUserId, false)
+	other := AuditOther{
+		Op:        &AuditOperation{Action: action, Params: params},
+		AdminInfo: adminInfo,
+		AuditInfo: auditInfo,
+	}
+	var c *gin.Context
+	if len(request) > 0 {
+		c = request[0]
+	}
+	category := AuditCategoryOperation
+	if adminInfo == nil {
+		category = AuditCategorySecurity
+	}
+	status, success := 200, true
+	if auditInfo != nil {
+		status = auditInfo.Status
+		success = auditInfo.Success
+	}
+	RecordAuditLog(c, AuditLog{UserId: logUserId, Username: username, ActorRole: actorRole, Category: category, Action: action, Content: content, Ip: ip, Status: status, Success: success, Other: other})
+}
+
 func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
 	isStream bool, group string, other map[string]interface{}) {
 	logger.LogInfo(c, fmt.Sprintf("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
@@ -381,6 +423,143 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 
 	formatUserLogs(logs, startIdx)
 	return logs, total, err
+}
+
+// LogExportFilter carries the same search conditions as the log list views,
+// so a CSV export reproduces exactly the view the user is looking at.
+type LogExportFilter struct {
+	Type              int
+	StartTimestamp    int64
+	EndTimestamp      int64
+	ModelName         string
+	Username          string
+	TokenName         string
+	Channel           int
+	Group             string
+	RequestId         string
+	UpstreamRequestId string
+	ExcludeModelTest  bool
+}
+
+const logExportBatchSize = 1000
+
+// StreamExportLogs calls fn with each log matching filter, newest first.
+// all=false restricts the stream to one user's own logs. It pages by id
+// (keyset) instead of offset so concurrent inserts cannot skip or repeat
+// rows mid-export. Channel names are resolved per batch for admin exports;
+// regular users never see channel names (same rule as formatUserLogs).
+func StreamExportLogs(ctx context.Context, filter LogExportFilter, all bool, userId int, fn func(*Log) error) error {
+	lastID := 0
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		tx := LOG_DB.WithContext(ctx)
+		if !all {
+			tx = tx.Where("logs.user_id = ?", userId)
+		}
+		if filter.Type != LogTypeUnknown {
+			tx = tx.Where("logs.type = ?", filter.Type)
+		}
+		var err error
+		if tx, err = applyExplicitLogTextFilter(tx, "logs.model_name", filter.ModelName); err != nil {
+			return err
+		}
+		if tx, err = applyExplicitLogTextFilter(tx, "logs.username", filter.Username); err != nil {
+			return err
+		}
+		if filter.TokenName != "" {
+			tx = tx.Where("logs.token_name = ?", filter.TokenName)
+		}
+		if filter.ExcludeModelTest {
+			tx = tx.Where("logs.token_name <> ?", modelTestTokenName)
+		}
+		if filter.RequestId != "" {
+			tx = tx.Where("logs.request_id = ?", filter.RequestId)
+		}
+		if filter.UpstreamRequestId != "" {
+			tx = tx.Where("logs.upstream_request_id = ?", filter.UpstreamRequestId)
+		}
+		if filter.StartTimestamp != 0 {
+			tx = tx.Where("logs.created_at >= ?", filter.StartTimestamp)
+		}
+		if filter.EndTimestamp != 0 {
+			tx = tx.Where("logs.created_at <= ?", filter.EndTimestamp)
+		}
+		if filter.Channel != 0 {
+			tx = tx.Where("logs.channel_id = ?", filter.Channel)
+		}
+		if filter.Group != "" {
+			tx = tx.Where("logs."+logGroupCol+" = ?", filter.Group)
+		}
+		if lastID > 0 {
+			tx = tx.Where("logs.id < ?", lastID)
+		}
+		var batch []*Log
+		if err := tx.Order("logs.id desc").Limit(logExportBatchSize).Find(&batch).Error; err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		if all {
+			fillLogChannelNames(batch)
+		}
+		for _, log := range batch {
+			if !all {
+				log.ChannelName = ""
+			}
+			if err := fn(log); err != nil {
+				return err
+			}
+		}
+		lastID = batch[len(batch)-1].Id
+		if len(batch) < logExportBatchSize {
+			return nil
+		}
+	}
+}
+
+// fillLogChannelNames resolves channel names for one batch of logs,
+// following the same cache-first rule as GetAllLogs.
+func fillLogChannelNames(logs []*Log) {
+	channelIds := types.NewSet[int]()
+	for _, log := range logs {
+		if log.ChannelId != 0 {
+			channelIds.Add(log.ChannelId)
+		}
+	}
+	if channelIds.Len() == 0 {
+		return
+	}
+	var channels []struct {
+		Id   int    `gorm:"column:id"`
+		Name string `gorm:"column:name"`
+	}
+	if common.MemoryCacheEnabled {
+		for _, channelId := range channelIds.Items() {
+			if cacheChannel, err := CacheGetChannel(channelId); err == nil {
+				channels = append(channels, struct {
+					Id   int    `gorm:"column:id"`
+					Name string `gorm:"column:name"`
+				}{
+					Id:   channelId,
+					Name: cacheChannel.Name,
+				})
+			}
+		}
+	} else {
+		if err := DB.Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
+			return
+		}
+	}
+	channelMap := make(map[int]string, len(channels))
+	for _, channel := range channels {
+		channelMap[channel.Id] = channel.Name
+	}
+	for i := range logs {
+		logs[i].ChannelName = channelMap[logs[i].ChannelId]
+	}
 }
 
 type Stat struct {

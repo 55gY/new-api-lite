@@ -457,7 +457,7 @@ func ResponseOpenAI2Claude(openAIResponse *dto.OpenAITextResponse, info *relayco
 			mapParams := map[string]interface{}{}
 			if strings.TrimSpace(toolUse.Function.Arguments) != "" {
 				var parsed map[string]interface{}
-				if err := common.Unmarshal([]byte(toolUse.Function.Arguments), &parsed); err == nil && parsed != nil {
+				if err := common.UnmarshalUseNumber([]byte(toolUse.Function.Arguments), &parsed); err == nil && parsed != nil {
 					mapParams = parsed
 				}
 			}
