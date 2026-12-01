@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	"github.com/55gY/new-api-lite/common"
+	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/dto"
 	relaycommon "github.com/55gY/new-api-lite/relay/common"
+	relayconstant "github.com/55gY/new-api-lite/relay/constant"
 	"github.com/55gY/new-api-lite/setting/model_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -174,4 +176,32 @@ func TestResponsesReasoningReplay(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, req.Input, converted.(dto.OpenAIResponsesRequest).Input)
 	})
+}
+
+func TestGetRequestURLDeepSeekTools(t *testing.T) {
+	for _, tc := range []struct {
+		mode int
+		path string
+	}{
+		{relayconstant.RelayModeToolsSearch, "/v1/tools/search"},
+		{relayconstant.RelayModeToolsFetch, "/v1/tools/fetch"},
+	} {
+		adaptor := &Adaptor{}
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{
+				ChannelType:    constant.ChannelTypeDeepSeek,
+				ChannelBaseUrl: "https://api.deepseek.com",
+			},
+			RequestURLPath: tc.path,
+			RelayMode:      tc.mode,
+		}
+		url, err := adaptor.GetRequestURL(info)
+		require.NoError(t, err)
+		assert.Equal(t, "https://api.deepseek.com"+tc.path, url)
+	}
+}
+
+func TestPath2RelayModeDeepSeekTools(t *testing.T) {
+	assert.Equal(t, relayconstant.RelayModeToolsSearch, relayconstant.Path2RelayMode("/v1/tools/search"))
+	assert.Equal(t, relayconstant.RelayModeToolsFetch, relayconstant.Path2RelayMode("/v1/tools/fetch"))
 }

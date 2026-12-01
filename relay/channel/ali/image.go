@@ -190,7 +190,11 @@ func updateTask(info *relaycommon.RelayInfo, taskID string) (*AliResponse, []byt
 
 	req.Header.Set("Authorization", "Bearer "+info.ApiKey)
 
-	client := &http.Client{}
+	client, err := service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
+	if err != nil {
+		common.SysLog("updateTask create http client err: " + err.Error())
+		return &aliResponse, nil, err
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		common.SysLog("updateTask client.Do err: " + err.Error())

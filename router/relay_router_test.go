@@ -62,3 +62,22 @@ func TestModelListChannelType(t *testing.T) {
 		})
 	}
 }
+
+func TestDeepSeekToolsRoutesRegistered(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	SetRelayRouter(engine)
+	routes := engine.Routes()
+	found := map[string]bool{}
+	for _, r := range routes {
+		if r.Method == http.MethodPost && (r.Path == "/v1/tools/search" || r.Path == "/v1/tools/fetch") {
+			found[r.Path] = true
+		}
+	}
+	if !found["/v1/tools/search"] {
+		t.Fatalf("POST /v1/tools/search route is not registered")
+	}
+	if !found["/v1/tools/fetch"] {
+		t.Fatalf("POST /v1/tools/fetch route is not registered")
+	}
+}

@@ -196,6 +196,10 @@ func exchangeCodexAuthorizationCode(
 	}, nil
 }
 
+// getCodexOAuthHTTPClient 返回访问 Codex OAuth 端点的客户端。
+// 与 relay/channel/vertex/service_account.go 的 exchangeJwtForAccessToken 一致：
+// OAuth 端点是固定的厂商端点，只走渠道代理，始终校验证书；
+// 渠道的 TLS 设置不适用。
 func getCodexOAuthHTTPClient(proxyURL string) (*http.Client, error) {
 	baseClient, err := GetHttpClientWithProxy(strings.TrimSpace(proxyURL))
 	if err != nil {

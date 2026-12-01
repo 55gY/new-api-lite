@@ -55,3 +55,26 @@ func TestGetAdaptorNewAPI(t *testing.T) {
 	require.NotNil(t, adaptor)
 	assert.Equal(t, "newapi", adaptor.GetChannelName())
 }
+
+func TestGetRequestURLDeepSeekTools(t *testing.T) {
+	for _, tc := range []struct {
+		mode int
+		path string
+	}{
+		{relayconstant.RelayModeToolsSearch, "/v1/tools/search"},
+		{relayconstant.RelayModeToolsFetch, "/v1/tools/fetch"},
+	} {
+		adaptor := &newapi.Adaptor{}
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{
+				ChannelType:    constant.ChannelTypeNewAPI,
+				ChannelBaseUrl: "https://newapi.example",
+			},
+			RequestURLPath: tc.path,
+			RelayMode:      tc.mode,
+		}
+		url, err := adaptor.GetRequestURL(info)
+		require.NoError(t, err)
+		assert.Equal(t, "https://newapi.example"+tc.path, url)
+	}
+}

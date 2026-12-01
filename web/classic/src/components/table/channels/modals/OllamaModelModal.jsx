@@ -227,6 +227,15 @@ const OllamaModelModal = ({
             base_url: resolvedBaseUrl,
             type: CHANNEL_TYPE_OLLAMA,
             key: channelInfo?.key || '',
+            settings: {
+              proxy: channelInfo?.proxy || '',
+              http_protocol:
+                channelInfo?.http_protocol === 'http1' ? 'http1' : 'auto',
+              http2_connection_shards:
+                Number(channelInfo?.http2_connection_shards) || 1,
+              tls_insecure_skip_verify:
+                channelInfo?.tls_insecure_skip_verify === true,
+            },
           };
 
           const res = await API.post('/api/channel/fetch_models', payload, {

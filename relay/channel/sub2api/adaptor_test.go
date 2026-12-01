@@ -51,3 +51,26 @@ func TestGetAdaptorSub2API(t *testing.T) {
 	require.NotNil(t, adaptor)
 	assert.Equal(t, "sub2api", adaptor.GetChannelName())
 }
+
+func TestGetRequestURLDeepSeekTools(t *testing.T) {
+	for _, tc := range []struct {
+		mode int
+		path string
+	}{
+		{relayconstant.RelayModeToolsSearch, "/v1/tools/search"},
+		{relayconstant.RelayModeToolsFetch, "/v1/tools/fetch"},
+	} {
+		adaptor := &sub2api.Adaptor{}
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{
+				ChannelType:    constant.ChannelTypeSub2API,
+				ChannelBaseUrl: "https://sub2api.example",
+			},
+			RequestURLPath: tc.path,
+			RelayMode:      tc.mode,
+		}
+		url, err := adaptor.GetRequestURL(info)
+		require.NoError(t, err)
+		assert.Equal(t, "https://sub2api.example"+tc.path, url)
+	}
+}

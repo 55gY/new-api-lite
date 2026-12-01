@@ -12,4 +12,5 @@ const (
 	RelayFormatOpenAIRealtime            RelayFormat = "openai_realtime"
 	RelayFormatRerank                    RelayFormat = "rerank"
 	RelayFormatEmbedding                 RelayFormat = "embedding"
+	RelayFormatDeepSeekTools             RelayFormat = "deepseek_tools"
 )

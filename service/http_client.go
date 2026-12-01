@@ -177,6 +177,22 @@ func GetHttpClientWithProxySettings(proxyURL string, settings dto.ChannelSetting
 	})
 }
 
+// GetHttpClientWithProxySettingsTimeout 返回按代理 URL 与渠道传输设置缓存的
+// 客户端的浅拷贝，仅覆盖 Timeout；Transport 仍共享缓存的传输。
+// timeout <= 0 时直接返回缓存的客户端。
+func GetHttpClientWithProxySettingsTimeout(proxyURL string, settings dto.ChannelSettings, timeout time.Duration) (*http.Client, error) {
+	client, err := GetHttpClientWithProxySettings(proxyURL, settings)
+	if err != nil {
+		return nil, err
+	}
+	if timeout <= 0 {
+		return client, nil
+	}
+	clientCopy := *client
+	clientCopy.Timeout = timeout
+	return &clientCopy, nil
+}
+
 // GetHttpClientForChannel 返回按渠道传输设置缓存的直连客户端
 // （无代理）。默认策略返回全局客户端。
 func GetHttpClientForChannel(settings dto.ChannelSettings) (*http.Client, error) {

@@ -377,6 +377,17 @@ func DoFormRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBod
 	return resp, nil
 }
 
+// newWssDialer 返回一份 DefaultDialer 的拷贝；仅当渠道传输策略
+// （或全局开关）要求跳过证书校验时才配 InsecureSkipVerify，
+// 其余行为（代理、握手超时等）与默认 dialer 一致。
+func newWssDialer(policy service.HTTPTransportPolicy) *websocket.Dialer {
+	dialer := *websocket.DefaultDialer
+	if policy.TLSInsecureSkipVerify || common2.TLSInsecureSkipVerify {
+		dialer.TLSClientConfig = common2.InsecureTLSConfig
+	}
+	return &dialer
+}
+
 func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody io.Reader) (*websocket.Conn, error) {
 	fullRequestURL, err := a.GetRequestURL(info)
 	if err != nil {
@@ -397,7 +408,7 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 		targetHeader.Set(key, value)
 	}
 	targetHeader.Set("Content-Type", c.Request.Header.Get("Content-Type"))
-	targetConn, _, err := websocket.DefaultDialer.DialContext(c.Request.Context(), fullRequestURL, targetHeader)
+	targetConn, _, err := newWssDialer(service.NormalizeHTTPTransportPolicy(info.ChannelSetting)).DialContext(c.Request.Context(), fullRequestURL, targetHeader)
 	if err != nil {
 		return nil, fmt.Errorf("dial failed to %s: %w", common.SanitizeURLForLog(fullRequestURL), err)
 	}

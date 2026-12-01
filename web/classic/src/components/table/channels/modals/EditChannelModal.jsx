@@ -196,6 +196,10 @@ const EditChannelModal = (props) => {
     pass_through_body_enabled: false,
     system_prompt: '',
     system_prompt_override: false,
+    // 出站 HTTP 传输设置（存入 setting 单数 blob）
+    http_protocol: 'auto',
+    http2_connection_shards: 1,
+    tls_insecure_skip_verify: false,
     settings: '',
     // 仅 Vertex: 密钥格式（存入 settings.vertex_key_type）
     vertex_key_type: 'json',
@@ -439,6 +443,9 @@ const EditChannelModal = (props) => {
     proxy: '',
     pass_through_body_enabled: false,
     system_prompt: '',
+    http_protocol: 'auto',
+    http2_connection_shards: 1,
+    tls_insecure_skip_verify: false,
   });
   const showApiConfigCard = true; // 控制是否显示 API 配置卡片
   const getInitValues = () => ({ ...originInputs });
@@ -776,6 +783,12 @@ const EditChannelModal = (props) => {
           data.system_prompt = parsedSettings.system_prompt || '';
           data.system_prompt_override =
             parsedSettings.system_prompt_override || false;
+          data.http_protocol =
+            parsedSettings.http_protocol === 'http1' ? 'http1' : 'auto';
+          data.http2_connection_shards =
+            Number(parsedSettings.http2_connection_shards) || 1;
+          data.tls_insecure_skip_verify =
+            parsedSettings.tls_insecure_skip_verify === true;
         } catch (error) {
           console.error('解析渠道设置失败:', error);
           data.force_format = false;
@@ -784,6 +797,9 @@ const EditChannelModal = (props) => {
           data.pass_through_body_enabled = false;
           data.system_prompt = '';
           data.system_prompt_override = false;
+          data.http_protocol = 'auto';
+          data.http2_connection_shards = 1;
+          data.tls_insecure_skip_verify = false;
         }
       } else {
         data.force_format = false;
@@ -792,6 +808,9 @@ const EditChannelModal = (props) => {
         data.pass_through_body_enabled = false;
         data.system_prompt = '';
         data.system_prompt_override = false;
+        data.http_protocol = 'auto';
+        data.http2_connection_shards = 1;
+        data.tls_insecure_skip_verify = false;
       }
 
       if (data.settings) {
@@ -906,6 +925,9 @@ const EditChannelModal = (props) => {
         pass_through_body_enabled: data.pass_through_body_enabled,
         system_prompt: data.system_prompt,
         system_prompt_override: data.system_prompt_override || false,
+        http_protocol: data.http_protocol || 'auto',
+        http2_connection_shards: data.http2_connection_shards || 1,
+        tls_insecure_skip_verify: data.tls_insecure_skip_verify === true,
       });
       initialModelsRef.current = (data.models || [])
         .map((model) => (model || '').trim())
@@ -948,7 +970,10 @@ const EditChannelModal = (props) => {
         data.force_format ||
         data.claude_beta_query ||
         data.ollama_openai_chat ||
-        data.system_prompt_override;
+        data.system_prompt_override ||
+        data.tls_insecure_skip_verify ||
+        (data.http_protocol && data.http_protocol !== 'auto') ||
+        (data.http2_connection_shards && data.http2_connection_shards !== 1);
       if (hasAdvancedValues) {
         setAdvancedSettingsOpen(true);
       }
@@ -991,6 +1016,7 @@ const EditChannelModal = (props) => {
               base_url: inputs['base_url'],
               type: inputs['type'],
               key: inputs['key'],
+              settings: channelSettings,
             },
             { skipErrorHandler: true },
           );
@@ -1228,6 +1254,9 @@ const EditChannelModal = (props) => {
       pass_through_body_enabled: false,
       system_prompt: '',
       system_prompt_override: false,
+      http_protocol: 'auto',
+      http2_connection_shards: 1,
+      tls_insecure_skip_verify: false,
     });
     // 重置密钥模式状态
     setKeyMode('append');
@@ -1596,6 +1625,9 @@ const EditChannelModal = (props) => {
       pass_through_body_enabled: localInputs.pass_through_body_enabled || false,
       system_prompt: localInputs.system_prompt || '',
       system_prompt_override: localInputs.system_prompt_override || false,
+      http_protocol: localInputs.http_protocol === 'http1' ? 'http1' : 'auto',
+      http2_connection_shards: Number(localInputs.http2_connection_shards) || 1,
+      tls_insecure_skip_verify: localInputs.tls_insecure_skip_verify === true,
     };
     localInputs.setting = JSON.stringify(channelExtraSettings);
 
@@ -1693,6 +1725,9 @@ const EditChannelModal = (props) => {
     delete localInputs.pass_through_body_enabled;
     delete localInputs.system_prompt;
     delete localInputs.system_prompt_override;
+    delete localInputs.http_protocol;
+    delete localInputs.http2_connection_shards;
+    delete localInputs.tls_insecure_skip_verify;
     delete localInputs.is_enterprise_account;
     // azure_responses_version 已写入 settings（复数）JSON，不应作为 Channel 顶层字段发送。
     delete localInputs.azure_responses_version;
@@ -2589,6 +2624,64 @@ const EditChannelModal = (props) => {
                     }
                     showClear
                     extraText={t('用于配置网络代理，支持 socks5 协议')}
+                  />
+
+                  <Form.Select
+                    field='http_protocol'
+                    label={t('HTTP 协议')}
+                    optionList={[
+                      { label: t('自动'), value: 'auto' },
+                      { label: 'HTTP/1.1', value: 'http1' },
+                    ]}
+                    onChange={(value) => {
+                      handleChannelSettingsChange('http_protocol', value);
+                      if (value === 'http1') {
+                        handleChannelSettingsChange(
+                          'http2_connection_shards',
+                          1,
+                        );
+                      }
+                    }}
+                    extraText={t(
+                      '自动：有 HTTP/2 时优先协商 HTTP/2；HTTP/1.1：强制使用多条长连接',
+                    )}
+                  />
+                  <Form.Select
+                    field='http2_connection_shards'
+                    label={t('HTTP/2 连接分片')}
+                    optionList={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+                      label: String(n),
+                      value: n,
+                    }))}
+                    disabled={inputs.http_protocol === 'http1'}
+                    onChange={(value) =>
+                      handleChannelSettingsChange(
+                        'http2_connection_shards',
+                        value,
+                      )
+                    }
+                    extraText={
+                      inputs.http_protocol === 'http1'
+                        ? t('选择 HTTP/1.1 时不可用')
+                        : t(
+                            '将 HTTP/2 流量分散到多条独立连接上（1-8），缓解单连接并发限流',
+                          )
+                    }
+                  />
+                  <Form.Switch
+                    field='tls_insecure_skip_verify'
+                    label={t('忽略上游证书校验')}
+                    checkedText={t('开')}
+                    uncheckedText={t('关')}
+                    onChange={(value) =>
+                      handleChannelSettingsChange(
+                        'tls_insecure_skip_verify',
+                        value,
+                      )
+                    }
+                    extraText={t(
+                      '接受校验失败的上游证书（如自签证书），仅对可信的内网/自建上游开启',
+                    )}
                   />
 
                   <Form.TextArea
