@@ -20,6 +20,57 @@ type Option struct {
 	Value string `json:"value"`
 }
 
+// ConfigChangedHook 在配置成功落盘后调用（如触发 Gist 加密备份）。
+// 由 main.go 在启动时注册；为 nil 时不调用。实现必须异步、绝不阻塞、
+// 绝不因自身失败影响配置保存（见 service/gistbackup.Schedule）。
+var ConfigChangedHook func(reason string)
+
+// notifyConfigChanged 在单个配置 key 成功落盘后调 hook；
+// 触发器内部状态 key 的写入是备份成功后的记账，不再触发新一轮备份。
+func notifyConfigChanged(key string) {
+	if ConfigChangedHook == nil || IsGistBackupStateKey(key) {
+		return
+	}
+	ConfigChangedHook("option:" + key)
+}
+
+// notifyConfigChangedBulk 在批量配置成功落盘后调一次 hook；
+// 全是内部状态 key 时不触发。
+func notifyConfigChangedBulk(values map[string]string) {
+	if ConfigChangedHook == nil {
+		return
+	}
+	for key := range values {
+		if !IsGistBackupStateKey(key) {
+			ConfigChangedHook("options:bulk")
+			return
+		}
+	}
+}
+
+// Gist 加密备份在 options 表里的非敏感元数据 key（Phase 2）。
+// 其中 LastSuccessAt/LastContentHash/LastStatus 是触发器内部记账状态，
+// 写入时不触发新一轮备份（见 IsGistBackupStateKey）。
+const (
+	GistBackupOptionEnabled         = "GistBackupEnabled"
+	GistBackupOptionGistID          = "GistBackupGistID"
+	GistBackupOptionLastSuccessAt   = "GistBackupLastSuccessAt"
+	GistBackupOptionLastContentHash = "GistBackupLastContentHash"
+	GistBackupOptionLastStatus      = "GistBackupLastStatus"
+)
+
+// IsGistBackupStateKey 判断一个 option key 是否为 Gist 备份触发器的内部
+// 状态 key：这类 key 的写入是备份成功后的记账，不是用户改配置，
+// 不应再触发一轮备份（否则 LastContentHash 每次变化都会自激）。
+func IsGistBackupStateKey(key string) bool {
+	switch key {
+	case GistBackupOptionLastSuccessAt, GistBackupOptionLastContentHash, GistBackupOptionLastStatus:
+		return true
+	default:
+		return false
+	}
+}
+
 func AllOption() ([]*Option, error) {
 	var options []*Option
 	err := DB.Find(&options).Error
@@ -110,6 +161,16 @@ func InitOptionMap() {
 	common.OptionMap["AutomaticDisableStatusCodes"] = operation_setting.AutomaticDisableStatusCodesToString()
 	common.OptionMap["AutomaticRetryStatusCodes"] = operation_setting.AutomaticRetryStatusCodesToString()
 
+	// Gist 加密备份的非敏感元数据（Phase 2）：启用开关、gist id、上次
+	// 成功备份时间/哈希/结果。PAT 与密钥文件走本地文件，不进 options 表。
+	// 这里登记默认值后，备份还原校验才认这些 key（否则快照里没有的
+	// key 会被 validateConfigurationBackupOptions 拒绝）。
+	common.OptionMap["GistBackupEnabled"] = "false"
+	common.OptionMap["GistBackupGistID"] = ""
+	common.OptionMap["GistBackupLastSuccessAt"] = ""
+	common.OptionMap["GistBackupLastContentHash"] = ""
+	common.OptionMap["GistBackupLastStatus"] = ""
+
 	// 自动添加所有注册的模型配置
 	modelConfigs := config.GlobalConfig.ExportAllConfigs()
 	for k, v := range modelConfigs {
@@ -142,7 +203,11 @@ func SyncOptions(frequency int) {
 
 func UpdateOption(key string, value string) error {
 	if IsRequestPolicyOption(key) {
-		return UpdateRequestPolicyOptions(map[string]string{key: value})
+		if err := UpdateRequestPolicyOptions(map[string]string{key: value}); err != nil {
+			return err
+		}
+		notifyConfigChanged(key)
+		return nil
 	}
 	// Save to database first
 	option := Option{
@@ -156,7 +221,11 @@ func UpdateOption(key string, value string) error {
 	// otherwise it will execute Update (with all fields).
 	DB.Save(&option)
 	// Update OptionMap
-	return updateOptionMap(key, value)
+	if err := updateOptionMap(key, value); err != nil {
+		return err
+	}
+	notifyConfigChanged(key)
+	return nil
 }
 
 // UpdateOptionsBulk persists multiple key/value pairs in a single database
@@ -211,6 +280,7 @@ func UpdateOptionsBulk(values map[string]string) error {
 			break
 		}
 	}
+	notifyConfigChangedBulk(values)
 	return nil
 }
 

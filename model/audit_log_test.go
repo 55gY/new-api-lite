@@ -85,9 +85,9 @@ func TestRecordAuditLogAndGetAuditLogs(t *testing.T) {
 func TestAccessTokenFingerprint(t *testing.T) {
 	require.Equal(t, "", AccessTokenFingerprint(""))
 	require.Equal(t, "", AccessTokenFingerprint("   "))
-	require.Len(t, AccessTokenFingerprint("nap_test-token"), 64)
-	require.Equal(t, AccessTokenFingerprint("nap_test-token"), AccessTokenFingerprint("nap_test-token"))
-	require.True(t, ValidTokenFingerprint(AccessTokenFingerprint("nap_test-token")))
+	require.Len(t, AccessTokenFingerprint("legacy_test-token"), 64)
+	require.Equal(t, AccessTokenFingerprint("legacy_test-token"), AccessTokenFingerprint("legacy_test-token"))
+	require.True(t, ValidTokenFingerprint(AccessTokenFingerprint("legacy_test-token")))
 	require.False(t, ValidTokenFingerprint("xyz"))
 	require.True(t, ValidTokenFingerprint(""))
 }

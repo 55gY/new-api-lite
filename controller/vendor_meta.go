@@ -5,6 +5,7 @@ import (
 
 	"github.com/55gY/new-api-lite/common"
 	"github.com/55gY/new-api-lite/model"
+	"github.com/55gY/new-api-lite/service/gistbackup"
 
 	"github.com/gin-gonic/gin"
 )
@@ -79,6 +80,7 @@ func CreateVendorMeta(c *gin.Context) {
 		return
 	}
 	recordManageAudit(c, "vendor.metadata.save", map[string]any{"vendor_id": v.Id, "name": v.Name})
+	gistbackup.Schedule("vendor:add")
 	common.ApiSuccess(c, &v)
 }
 
@@ -107,6 +109,7 @@ func UpdateVendorMeta(c *gin.Context) {
 		return
 	}
 	recordManageAudit(c, "vendor.metadata.save", map[string]any{"vendor_id": v.Id, "name": v.Name})
+	gistbackup.Schedule("vendor:update")
 	common.ApiSuccess(c, &v)
 }
 
@@ -123,5 +126,6 @@ func DeleteVendorMeta(c *gin.Context) {
 		return
 	}
 	recordManageAudit(c, "vendor.metadata.delete", map[string]any{"vendor_id": id})
+	gistbackup.Schedule("vendor:delete")
 	common.ApiSuccess(c, nil)
 }

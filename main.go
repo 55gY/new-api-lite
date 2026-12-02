@@ -25,6 +25,7 @@ import (
 	perfmetrics "github.com/55gY/new-api-lite/pkg/perf_metrics"
 	"github.com/55gY/new-api-lite/router"
 	"github.com/55gY/new-api-lite/service"
+	"github.com/55gY/new-api-lite/service/gistbackup"
 	_ "github.com/55gY/new-api-lite/setting/performance_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
@@ -103,6 +104,14 @@ func main() {
 
 	// Codex credential auto-refresh check every 10 minutes, refresh when expires within 1 day
 	service.StartCodexCredentialAutoRefreshTask()
+
+	// Gist 加密备份：注册配置变更触发器（Phase 2）。Schedule 本身异步、
+	// 不阻塞保存接口；未启用开关时不执行任何备份。
+	model.ConfigChangedHook = gistbackup.Schedule
+
+	// Gist 加密备份：每日校验任务（Phase 4）。每天一次拉 gist 密文做
+	// 解密校验 + 哈希比对，不一致时记醒目告警日志；只读不写。
+	gistbackup.StartDailyVerifyTask()
 
 	// Channel upstream model update check task
 	controller.StartChannelUpstreamModelUpdateTask()

@@ -5,8 +5,10 @@ import {
   Card,
   Checkbox,
   Divider,
+  Input,
   Modal,
   Spin,
+  Switch,
   Tag,
   Typography,
 } from '@douyinfe/semi-ui';
@@ -20,12 +22,17 @@ const BACKUP_VERSION = 1;
 const ConfigBackupSetting = () => {
   const { t } = useTranslation();
   const fileInputRef = useRef(null);
+  const keyUploadInputRef = useRef(null);
   const [categories, setCategories] = useState([]);
   const [selectedExportCategories, setSelectedExportCategories] = useState([]);
   const [selectedRestoreCategories, setSelectedRestoreCategories] = useState([]);
   const [importedBackup, setImportedBackup] = useState(null);
   const [importedFileName, setImportedFileName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [gistStatus, setGistStatus] = useState(null);
+  const [gistLoading, setGistLoading] = useState(false);
+  const [gistBusy, setGistBusy] = useState(false);
+  const [patInput, setPatInput] = useState('');
 
   const loadCategories = async () => {
     setLoading(true);
@@ -49,7 +56,207 @@ const ConfigBackupSetting = () => {
 
   useEffect(() => {
     loadCategories();
+    loadGistStatus();
   }, []);
+
+  const loadGistStatus = async () => {
+    setGistLoading(true);
+    try {
+      const res = await API.get('/api/option/config_backup/gist/status');
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      setGistStatus(res.data.data || null);
+    } catch (error) {
+      showError(t('加载 Gist 备份状态失败'));
+    } finally {
+      setGistLoading(false);
+    }
+  };
+
+  const handleGistEnabledChange = async (checked) => {
+    setGistBusy(true);
+    try {
+      const res = await API.put('/api/option/', {
+        key: 'GistBackupEnabled',
+        value: checked.toString(),
+      });
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      showSuccess(checked ? t('已启用 Gist 加密备份') : t('已停用 Gist 加密备份'));
+      await loadGistStatus();
+    } catch (error) {
+      showError(t('更新失败'));
+    } finally {
+      setGistBusy(false);
+    }
+  };
+
+  const handleGenerateKey = async () => {
+    setGistBusy(true);
+    try {
+      const res = await API.post('/api/option/config_backup/gist/key/generate');
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      showSuccess(res.data.message || t('密钥已生成'));
+      await loadGistStatus();
+    } catch (error) {
+      showError(t('生成密钥失败'));
+    } finally {
+      setGistBusy(false);
+    }
+  };
+
+  const handleDownloadKey = async () => {
+    setGistBusy(true);
+    try {
+      const response = await API.get('/api/option/config_backup/gist/key/download', {
+        responseType: 'blob',
+      });
+      const blob = new Blob([response.data], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'gist-backup.age.key';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showSuccess(t('密钥文件已下载，请离机保存'));
+    } catch (error) {
+      showError(t('下载密钥失败'));
+    } finally {
+      setGistBusy(false);
+    }
+  };
+
+  const handleKeyUploadClick = () => {
+    keyUploadInputRef.current?.click();
+  };
+
+  const handleKeyFileChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    if (file.size > 64 * 1024) {
+      showError(t('密钥文件不能超过 64 KB'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setGistBusy(true);
+      try {
+        const res = await API.post('/api/option/config_backup/gist/key/upload', {
+          content: reader.result,
+        });
+        if (!res.data.success) {
+          showError(res.data.message);
+          return;
+        }
+        showSuccess(t('密钥已上传'));
+        await loadGistStatus();
+      } catch (error) {
+        showError(t('上传密钥失败'));
+      } finally {
+        setGistBusy(false);
+      }
+    };
+    reader.onerror = () => showError(t('读取密钥文件失败'));
+    reader.readAsText(file);
+  };
+
+  const handleSavePAT = async () => {
+    if (!patInput.trim()) {
+      showError(t('请先填写 PAT'));
+      return;
+    }
+    setGistBusy(true);
+    try {
+      const res = await API.post('/api/option/config_backup/gist/pat', {
+        pat: patInput.trim(),
+      });
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      setPatInput('');
+      showSuccess(t('PAT 已保存'));
+      await loadGistStatus();
+    } catch (error) {
+      showError(t('保存 PAT 失败'));
+    } finally {
+      setGistBusy(false);
+    }
+  };
+
+  const handleManualBackup = async () => {
+    setGistBusy(true);
+    try {
+      const res = await API.post('/api/option/config_backup/gist/backup');
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      showSuccess(t('已备份到 Gist'));
+      await loadGistStatus();
+    } catch (error) {
+      showError(t('备份失败'));
+    } finally {
+      setGistBusy(false);
+    }
+  };
+
+  const performGistRestore = async () => {
+    setGistBusy(true);
+    try {
+      const res = await API.post('/api/option/config_backup/gist/restore', {
+        confirm_sensitive: true,
+        confirm_channels: true,
+      });
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      const data = res.data.data || {};
+      const restored = data.restore || {};
+      showSuccess(
+        t('已从 Gist 恢复配置') +
+          `：${t('设置')} ${restored.options_restored || 0}，${t('渠道')} ${restored.channels_restored || 0}`,
+      );
+      await loadCategories();
+      await loadGistStatus();
+    } catch (error) {
+      showError(t('从 Gist 恢复失败'));
+    } finally {
+      setGistBusy(false);
+    }
+  };
+
+  const handleGistRestore = () => {
+    if (!gistStatus?.gist_id) {
+      showError(t('尚未绑定 Gist，请先做一次备份'));
+      return;
+    }
+    Modal.confirm({
+      title: t('确认从 Gist 恢复'),
+      content: [
+        t('将用 Gist 上的加密备份覆盖当前配置，渠道配置会被全量替换。'),
+        t('恢复前请先点“手动立即备份”，把当前实例的配置备份到 Gist。'),
+        t('备份里没有用户账户与 API Token，恢复后 root 账号与 sk-token 仍需手动重建。'),
+      ].join('\n'),
+      okText: t('确认恢复'),
+      cancelText: t('取消'),
+      okButtonProps: { type: 'danger' },
+      onOk: performGistRestore,
+    });
+  };
 
   const hasCategory = (selected, categoryKey) => selected.includes(categoryKey);
   const includesSensitive = (selected) =>
@@ -293,6 +500,137 @@ const ConfigBackupSetting = () => {
               </Button>
             </div>
           )}
+        </div>
+
+        <Divider margin='24px' />
+
+        <div>
+          <Typography.Title heading={5}>{t('Gist 加密备份')}</Typography.Title>
+          <Typography.Paragraph className='!text-gray-500'>
+            {t(
+              '保存配置后自动把加密后的全量配置备份推送到一个 secret Gist；密钥与 PAT 只存在服务器本地文件里。',
+            )}
+          </Typography.Paragraph>
+          <Banner
+            type='warning'
+            closeIcon={null}
+            icon={<ShieldAlert size={18} />}
+            description={t(
+              '密钥丢失不可恢复：服务器重装且手里那份密钥副本也丢失时，Gist 上的密文永远解不开。生成密钥后请立即下载并离机保存至少两份。备份里没有用户账户与 API Token（tokens/users），恢复后 root 账号与 sk-token 仍需手动重建。恢复前请先手动备份当前实例，渠道还原是全量替换。',
+            )}
+          />
+          {gistStatus && !gistStatus.key_exists && (
+            <div className='mt-4'>
+              <Banner
+                type='warning'
+                closeIcon={null}
+                description={t('尚未生成密钥：请先生成或上传密钥文件，再启用自动备份。')}
+              />
+            </div>
+          )}
+          <div className='mt-4 flex flex-wrap items-center gap-3'>
+            <Typography.Text strong>{t('自动备份')}</Typography.Text>
+            <Switch
+              checked={!!gistStatus?.enabled}
+              onChange={handleGistEnabledChange}
+              disabled={gistBusy || gistLoading}
+            />
+            <Typography.Text className='!text-gray-500'>
+              {gistStatus?.enabled ? t('已启用') : t('未启用')}
+            </Typography.Text>
+            <Button
+              icon={<RefreshCw size={16} />}
+              theme='borderless'
+              onClick={loadGistStatus}
+              disabled={gistLoading}
+            >
+              {t('刷新状态')}
+            </Button>
+          </div>
+
+          <div className='mt-4 grid grid-cols-1 gap-3 md:grid-cols-2'>
+            <Card className='!border-gray-200'>
+              <Typography.Text strong>{t('密钥状态')}</Typography.Text>
+              <Typography.Paragraph className='!mb-2 !mt-2 !text-xs !text-gray-500'>
+                {gistStatus?.key_exists
+                  ? `${t('已存在')} · ${gistStatus.key_public_key || ''}`
+                  : t('未生成或未上传')}
+                {gistStatus?.key_fingerprint
+                  ? ` · ${t('指纹')} ${gistStatus.key_fingerprint.slice(0, 16)}…`
+                  : ''}
+              </Typography.Paragraph>
+              <div className='flex flex-wrap gap-2'>
+                <Button onClick={handleGenerateKey} disabled={gistBusy}>
+                  {t('生成密钥')}
+                </Button>
+                <Button
+                  icon={<Download size={16} />}
+                  onClick={handleDownloadKey}
+                  disabled={gistBusy || !gistStatus?.key_exists}
+                >
+                  {t('下载密钥')}
+                </Button>
+                <Button
+                  icon={<Upload size={16} />}
+                  onClick={handleKeyUploadClick}
+                  disabled={gistBusy}
+                >
+                  {t('上传密钥')}
+                </Button>
+                <input
+                  ref={keyUploadInputRef}
+                  type='file'
+                  accept='.key,text/plain'
+                  onChange={handleKeyFileChange}
+                  style={{ display: 'none' }}
+                />
+              </div>
+            </Card>
+
+            <Card className='!border-gray-200'>
+              <Typography.Text strong>{t('GitHub PAT')}</Typography.Text>
+              <Typography.Paragraph className='!mb-2 !mt-2 !text-xs !text-gray-500'>
+                {gistStatus?.pat_configured
+                  ? t('已设置（只显示是否已设置，不回显 PAT）')
+                  : t('未设置：请用细粒度 PAT，仅 Gists Read and write，Repository access 选 No access，并设有效期')}
+              </Typography.Paragraph>
+              <div className='flex flex-wrap gap-2'>
+                <Input
+                  type='password'
+                  value={patInput}
+                  onChange={setPatInput}
+                  placeholder={t('粘贴 GitHub 细粒度 PAT')}
+                  style={{ flex: 1, minWidth: 180 }}
+                />
+                <Button type='primary' onClick={handleSavePAT} disabled={gistBusy}>
+                  {t('保存 PAT')}
+                </Button>
+              </div>
+            </Card>
+          </div>
+
+          <div className='mt-4'>
+            <Typography.Paragraph className='!mb-2 !text-xs !text-gray-500'>
+              {`${t('Gist ID')}：${gistStatus?.gist_id || t('尚未创建')} · ${t('上次成功备份')}：${
+                gistStatus?.last_success_at
+                  ? new Date(gistStatus.last_success_at).toLocaleString()
+                  : t('无')
+              } · ${t('最近结果')}：${gistStatus?.last_status || t('无')}`}
+            </Typography.Paragraph>
+            <div className='flex flex-wrap gap-3'>
+              <Button type='primary' onClick={handleManualBackup} disabled={gistBusy}>
+                {t('手动立即备份')}
+              </Button>
+              <Button
+                type='danger'
+                icon={<ShieldAlert size={16} />}
+                onClick={handleGistRestore}
+                disabled={gistBusy || !gistStatus?.gist_id}
+              >
+                {t('从 Gist 恢复')}
+              </Button>
+            </div>
+          </div>
         </div>
       </Card>
     </Spin>

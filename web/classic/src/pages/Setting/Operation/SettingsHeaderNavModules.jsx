@@ -39,7 +39,6 @@ export default function SettingsHeaderNavModules(props) {
   const [statusState, statusDispatch] = useContext(StatusContext);
   const defaultModules = {
     home: true,
-    models: true,
     console: true,
   };
 
@@ -116,11 +115,6 @@ export default function SettingsHeaderNavModules(props) {
       key: 'home',
       title: t('首页'),
       description: t('用户主页，展示系统信息'),
-    },
-    {
-      key: 'models',
-      title: t('模型列表'),
-      description: t('查看当前可用模型'),
     },
     {
       key: 'console',

@@ -24,7 +24,6 @@ export const useNavigation = (t, headerNavModules) => {
     // 默认配置，如果没有传入配置则显示所有模块
     const defaultModules = {
       home: true,
-      models: true,
       console: true,
     };
 
@@ -36,11 +35,6 @@ export const useNavigation = (t, headerNavModules) => {
         text: t('首页'),
         itemKey: 'home',
         to: '/',
-      },
-      {
-        text: t('模型列表'),
-        itemKey: 'models',
-        to: '/models',
       },
       {
         text: t('控制台'),

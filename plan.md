@@ -290,6 +290,9 @@
 - [.plan/20261201-05.md](.plan/20261201-05.md) — 移植收尾计划（已完成：审计分流 + P2-2 Gemini Responses + D2 证书校验缺口 + R10 DeepSeek Search/Fetch 分流 + C1 可行性评估；C1 分两轮、本轮暂缓待用户拍板）
 - [.plan/20261201-06.md](.plan/20261201-06.md) — C1 第一轮：advancedcustom 渠道移植（已完成：配置模型 + Converter ID 与 mini 分发 + adaptor 本体 + P2-3 + C4 预设 + 前端 JSON 编辑器；覆盖 8/10 转换器；第二轮 responses 源头流式与 responses→claude/gemini 待办）
 - [.plan/20261201-07.md](.plan/20261201-07.md) — C1 第二轮：responses 源头转换器补齐（已完成：字段漂移待补 + responses→claude/gemini 请求 + responses→chat/claude 响应非流式与流式回填；转换器 10/10 接通；image 与 DeepSeek tools 分发已评估留待按需；C1 结案）
+- [.plan/20261202-01.md](.plan/20261202-01.md) — Gist 加密备份：做到系统设置配置备份里（已完成：age 加密 + secret gist + 密钥放 one-api.db 目录；只备现有 9 类，tokens/users 不扩展；每日校验任务已落地）
+- [.plan/20261202-02.md](.plan/20261202-02.md) — 移除命名令牌 B3（已完成：删 nap_ 模型/控制器/scope/路由与前端管理页，系统访问令牌保留；推送时远端删文件需另行处理）
+- [.plan/20261202-03.md](.plan/20261202-03.md) — 模型列表按渠道管理样式重构（已完成：拆 components/table/models/ + hooks/models/，入口从顶栏移到侧栏渠道管理下面，路由 /models 不变；功能清单 77 项对等，构建+全量测试+bun 构建通过）
 - [.plan/20261201-01.md](.plan/20261201-01.md) — P0 上游健壮 / 安全修复移植计划（已完成：A1、A2、B1、B4、B5、A3、A4、A5 共 8 项；A2 默认值用户定为 300 秒）
 - [.plan/20261201-04.md](.plan/20261201-04.md) — Redis 空指针修复 + P2 上游移植计划（已完成：审计路径 RedisHGetObj 与限流外同类分发点；P2 A/B/C/D/R 共 28 项；A11、C5 待用户决策不做）
 - [.plan/20261201-03.md](.plan/20261201-03.md) — P0 补遗 + P1 收尾计划（已完成：A5-a 改回 POST、B3 命名令牌前端管理界面、时序抖动测试修复、RedisEnabled 测试空指针修复）

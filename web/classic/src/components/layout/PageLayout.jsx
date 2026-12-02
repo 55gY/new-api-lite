@@ -56,7 +56,6 @@ const PageLayout = () => {
     '/console/audit',
     '/console/user',
     '/console/token',
-    '/console/access-token',
   ];
 
   const shouldHideFooter = cardProPages.includes(location.pathname);

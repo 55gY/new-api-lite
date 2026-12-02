@@ -311,8 +311,6 @@ func GenerateAccessToken(c *gin.Context) {
 		return
 	}
 	user.SetAccessToken(key)
-	now := common.GetTimestamp()
-	user.AccessTokenCreatedAt = &now
 
 	if model.DB.Where("access_token = ?", user.AccessToken).First(user).RowsAffected != 0 {
 		common.ApiErrorI18n(c, i18n.MsgUuidDuplicate)
@@ -323,7 +321,6 @@ func GenerateAccessToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	recordUserSecurityAudit(c, id, "access_token.generate", map[string]any{"legacy": true, "token_ref": model.AccessTokenFingerprint(key)})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

@@ -17,7 +17,7 @@ func openHardDeleteTestDB(t *testing.T) {
 	common.RedisEnabled = false
 	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &TwoFA{}, &TwoFABackupCode{}, &UserAccessToken{}))
+	require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &TwoFA{}, &TwoFABackupCode{}))
 	DB = db
 	LOG_DB = db
 	t.Cleanup(func() {
@@ -37,7 +37,6 @@ func TestHardDeleteUserByIdCleansAuthData(t *testing.T) {
 	require.NoError(t, DB.Create(&Token{Key: "sk-alice", UserId: 1, Name: "alice-key"}).Error)
 	require.NoError(t, DB.Create(&TwoFA{UserId: 1, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
 	require.NoError(t, DB.Create(&TwoFABackupCode{UserId: 1, CodeHash: "hash1"}).Error)
-	require.NoError(t, CreateUserAccessToken(1, &UserAccessToken{Name: "cli", TokenHash: AccessTokenFingerprint("nap_alice-secret"), ExpiresAt: common.GetTimestamp() + 3600}, 20))
 	// 另一用户的数据应原样保留。
 	require.NoError(t, DB.Create(&Token{Key: "sk-bob", UserId: 2, Name: "bob-key"}).Error)
 	require.NoError(t, DB.Create(&TwoFA{UserId: 2, Secret: "JBSWY3DPEHPK3PXQ", IsEnabled: true}).Error)
@@ -55,7 +54,6 @@ func TestHardDeleteUserByIdCleansAuthData(t *testing.T) {
 		{&Token{}, "user_id = ?", []any{1}},
 		{&TwoFA{}, "user_id = ?", []any{1}},
 		{&TwoFABackupCode{}, "user_id = ?", []any{1}},
-		{&UserAccessToken{}, "user_id = ?", []any{1}},
 	} {
 		require.NoError(t, DB.Unscoped().Model(tc.model).Where(tc.where, tc.args...).Count(&count).Error)
 		require.Zero(t, count, "%T", tc.model)

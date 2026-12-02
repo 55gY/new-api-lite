@@ -20,6 +20,7 @@ import (
 	"github.com/55gY/new-api-lite/relay/channel/gemini"
 	"github.com/55gY/new-api-lite/relay/channel/ollama"
 	"github.com/55gY/new-api-lite/service"
+	"github.com/55gY/new-api-lite/service/gistbackup"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -256,6 +257,7 @@ func FixChannelsAbilities(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	gistbackup.Schedule("channel:fix_abilities")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -562,6 +564,7 @@ func RefreshCodexChannelCredential(c *gin.Context) {
 		return
 	}
 
+	gistbackup.Schedule("channel:codex_credential")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "refreshed",
@@ -744,6 +747,7 @@ func AddChannel(c *gin.Context) {
 	if len(ids) == 1 {
 		data["id"] = ids[0]
 	}
+	gistbackup.Schedule("channel:add")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -765,6 +769,7 @@ func DeleteChannel(c *gin.Context) {
 	}
 	model.InitChannelCache()
 	recordManageAudit(c, "channel.delete", map[string]any{"name": channelName, "id": id})
+	gistbackup.Schedule("channel:delete")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -779,6 +784,7 @@ func DeleteDisabledChannel(c *gin.Context) {
 	}
 	model.InitChannelCache()
 	recordManageAudit(c, "channel.delete_disabled", map[string]any{"count": rows})
+	gistbackup.Schedule("channel:delete_disabled")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -812,6 +818,7 @@ func DeleteChannelBatch(c *gin.Context) {
 	}
 	model.InitChannelCache()
 	recordManageAudit(c, "channel.delete_batch", map[string]any{"count": len(channelBatch.Ids)})
+	gistbackup.Schedule("channel:delete_batch")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -840,6 +847,7 @@ func DeleteChannelModelsBatch(c *gin.Context) {
 		common.SysLog(fmt.Sprintf("批量删除模型部分失败: %v", failures))
 	}
 
+	gistbackup.Schedule("channel:delete_models")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -981,6 +989,7 @@ func UpdateChannel(c *gin.Context) {
 	channel.Key = ""
 	clearChannelInfo(&channel.Channel)
 	recordManageAudit(c, "channel.update", map[string]any{"name": channel.Name, "id": channel.Id})
+	gistbackup.Schedule("channel:update")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1031,6 +1040,9 @@ func UpdateChannelStatus(c *gin.Context) {
 	changed := model.UpdateChannelStatus(id, "", req.Status, "manual operation")
 	if changed {
 		model.InitChannelCache()
+	}
+	if changed {
+		gistbackup.Schedule("channel:status")
 	}
 	status := req.Status
 	if channel, err := model.GetChannelById(id, true); err == nil {
@@ -1099,6 +1111,7 @@ func UpdateChannelAbilityStatus(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	gistbackup.Schedule("channel:ability_status")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1174,6 +1187,7 @@ func DeleteChannelModel(c *gin.Context) {
 	service.ResetProxyClientCache()
 	channel.Key = ""
 	clearChannelInfo(channel)
+	gistbackup.Schedule("channel:delete_model")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1275,6 +1289,7 @@ func BatchUpdateModelMapping(c *gin.Context) {
 		common.SysLog(fmt.Sprintf("批量更新模型映射部分失败: %v", failures))
 	}
 
+	gistbackup.Schedule("channel:model_mapping")
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1461,6 +1476,7 @@ func CopyChannel(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	gistbackup.Schedule("channel:copy")
 	// success
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "", "data": gin.H{"id": clone.Id}})
 }
@@ -1731,6 +1747,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		gistbackup.Schedule("channel:multi_keys")
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": "密钥已禁用",
@@ -1775,6 +1792,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		gistbackup.Schedule("channel:multi_keys")
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": "密钥已启用",
@@ -1801,6 +1819,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		gistbackup.Schedule("channel:multi_keys")
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": fmt.Sprintf("已启用 %d 个密钥", enabledCount),
@@ -1850,6 +1869,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		gistbackup.Schedule("channel:multi_keys")
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": fmt.Sprintf("已禁用 %d 个密钥", disabledCount),
@@ -1932,6 +1952,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		gistbackup.Schedule("channel:multi_keys")
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": "密钥已删除",
@@ -2002,6 +2023,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		gistbackup.Schedule("channel:multi_keys")
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": fmt.Sprintf("已删除 %d 个自动禁用的密钥", deletedCount),

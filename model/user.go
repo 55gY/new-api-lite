@@ -19,27 +19,26 @@ const UserNameMaxLength = 20
 // User if you add sensitive fields, don't forget to clean them in setupLogin function.
 // Otherwise, the sensitive information will be saved on local storage in plain text!
 type User struct {
-	Id                   int            `json:"id"`
-	Username             string         `json:"username" gorm:"unique;index" validate:"max=20"`
-	Password             string         `json:"password" gorm:"not null;" validate:"min=8,max=20"`
-	OriginalPassword     string         `json:"original_password" gorm:"-:all"` // this field is only for Password change verification, don't save it to database!
-	DisplayName          string         `json:"display_name" gorm:"index" validate:"max=20"`
-	Role                 int            `json:"role" gorm:"type:int;default:1"`   // admin, common
-	Status               int            `json:"status" gorm:"type:int;default:1"` // enabled, disabled
-	Email                string         `json:"email" gorm:"index" validate:"max=50"`
-	VerificationCode     string         `json:"verification_code" gorm:"-:all"`                         // this field is only for Email verification, don't save it to database!
-	AccessToken          *string        `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // this token is for system management
-	AccessTokenCreatedAt *int64         `json:"-" gorm:"type:bigint;column:access_token_created_at"`    // legacy access token creation time, for status display
-	RequestCount         int            `json:"request_count" gorm:"type:int;default:0;"`               // request number
-	Group                string         `json:"group" gorm:"type:varchar(64);default:'default'"`
-	AffCode              string         `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
-	AffCount             int            `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
-	InviterId            int            `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
-	DeletedAt            gorm.DeletedAt `gorm:"index"`
-	Setting              string         `json:"setting" gorm:"type:text;column:setting"`
-	Remark               string         `json:"remark,omitempty" gorm:"type:varchar(255)" validate:"max=255"`
-	CreatedAt            int64          `json:"created_at" gorm:"autoCreateTime;column:created_at"`
-	LastLoginAt          int64          `json:"last_login_at" gorm:"default:0;column:last_login_at"`
+	Id               int            `json:"id"`
+	Username         string         `json:"username" gorm:"unique;index" validate:"max=20"`
+	Password         string         `json:"password" gorm:"not null;" validate:"min=8,max=20"`
+	OriginalPassword string         `json:"original_password" gorm:"-:all"` // this field is only for Password change verification, don't save it to database!
+	DisplayName      string         `json:"display_name" gorm:"index" validate:"max=20"`
+	Role             int            `json:"role" gorm:"type:int;default:1"`   // admin, common
+	Status           int            `json:"status" gorm:"type:int;default:1"` // enabled, disabled
+	Email            string         `json:"email" gorm:"index" validate:"max=50"`
+	VerificationCode string         `json:"verification_code" gorm:"-:all"`                         // this field is only for Email verification, don't save it to database!
+	AccessToken      *string        `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // this token is for system management
+	RequestCount     int            `json:"request_count" gorm:"type:int;default:0;"`               // request number
+	Group            string         `json:"group" gorm:"type:varchar(64);default:'default'"`
+	AffCode          string         `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
+	AffCount         int            `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
+	InviterId        int            `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
+	DeletedAt        gorm.DeletedAt `gorm:"index"`
+	Setting          string         `json:"setting" gorm:"type:text;column:setting"`
+	Remark           string         `json:"remark,omitempty" gorm:"type:varchar(255)" validate:"max=255"`
+	CreatedAt        int64          `json:"created_at" gorm:"autoCreateTime;column:created_at"`
+	LastLoginAt      int64          `json:"last_login_at" gorm:"default:0;column:last_login_at"`
 }
 
 func (user *User) ToBaseUser() *UserBase {
@@ -309,7 +308,7 @@ func HardDeleteUserById(id int) error {
 }
 
 // hardDeleteUserById 事务内清理用户全部认证数据（B9）：API 令牌（Token）、
-// 命名 access token（UserAccessToken）、双因素认证（TwoFA）与备用码，
+// 双因素认证（TwoFA）与备用码，
 // 最后删用户行。lite 没有 UserSession/PasskeyCredential/AuthFlow/
 // 外部身份/OAuth 绑定模型，故不清理这些。事务提交后失效用户缓存与
 // 令牌缓存（令牌 key 须在删库前收集，否则查不到）。
@@ -326,9 +325,6 @@ func hardDeleteUserById(id int) error {
 		}
 	}
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := DeleteUserAccessTokensWithTx(tx, id); err != nil {
-			return err
-		}
 		if err := tx.Unscoped().Delete(&Token{}, "user_id = ?", id).Error; err != nil {
 			return err
 		}

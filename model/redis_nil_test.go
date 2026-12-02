@@ -23,7 +23,7 @@ func openRedisNilTestDB(t *testing.T) {
 	common.RedisEnabled = true
 	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &TwoFA{}, &TwoFABackupCode{}, &UserAccessToken{}))
+	require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &TwoFA{}, &TwoFABackupCode{}))
 	// 自建测试 DB 不走 InitDB，须手动初始化列名变量，否则 commonKeyCol 为空。
 	initCol()
 	DB = db
@@ -126,7 +126,6 @@ func TestHardDeleteUserByIdNilRedis(t *testing.T) {
 	require.NoError(t, DB.Create(&Token{Key: "sk-alice", UserId: 1, Name: "alice-key"}).Error)
 	require.NoError(t, DB.Create(&TwoFA{UserId: 1, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
 	require.NoError(t, DB.Create(&TwoFABackupCode{UserId: 1, CodeHash: "hash1"}).Error)
-	require.NoError(t, DB.Create(&UserAccessToken{UserId: 1, Name: "cli", TokenHash: "hash-alice", ExpiresAt: common.GetTimestamp() + 3600}).Error)
 
 	require.NoError(t, HardDeleteUserById(1))
 
