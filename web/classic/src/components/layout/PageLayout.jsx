@@ -52,6 +52,7 @@ const PageLayout = () => {
 
   const cardProPages = [
     '/console/channel',
+    '/console/models',
     '/console/log',
     '/console/audit',
     '/console/user',

@@ -34,7 +34,7 @@ import { Nav, Divider, Button } from '@douyinfe/semi-ui';
 const routerMap = {
   home: '/',
   channel: '/console/channel',
-  models: '/models',
+  models: '/console/models',
   token: '/console/token',
   user: '/console/user',
   log: '/console/log',
@@ -121,7 +121,12 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         itemKey: 'channel',
         to: '/channel',
         className: isAdmin() ? '' : 'tableHiddle',
-        items: [{ text: t('模型列表'), itemKey: 'models', to: '/models' }],
+      },
+      {
+        text: t('模型列表'),
+        itemKey: 'models',
+        to: '/console/models',
+        className: isAdmin() ? '' : 'tableHiddle',
       },
       {
         text: t('用户管理'),
@@ -170,12 +175,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     return filteredItems;
   }, [t, isModuleVisible]);
 
-  // 子菜单项的父项 key（如 models 的父项是 channel）：直接进子项路径时需自动展开父项，
-  // 否则受控 openKeys 下子菜单收起，选中的子项不可见。
-  const SUB_ITEM_PARENT = {
-    models: 'channel',
-  };
-
   // 根据当前路径设置选中的菜单项
   useEffect(() => {
     const currentPath = location.pathname;
@@ -186,10 +185,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     // 如果找到匹配的键，更新选中的键
     if (matchingKey) {
       setSelectedKeys([matchingKey]);
-      const parentKey = SUB_ITEM_PARENT[matchingKey];
-      if (parentKey) {
-        setOpenedKeys((prev) => (prev.includes(parentKey) ? prev : [...prev, parentKey]));
-      }
     }
   }, [location.pathname]);
 

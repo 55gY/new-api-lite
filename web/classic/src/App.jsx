@@ -69,6 +69,14 @@ function App() {
           }
         />
         <Route
+          path='/console/models'
+          element={
+            <AdminRoute>
+              <Models />
+            </AdminRoute>
+          }
+        />
+        <Route
           path='/console/token'
           element={
             <PrivateRoute>
@@ -81,14 +89,6 @@ function App() {
           element={
             <PrivateRoute>
               <Playground />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path='/models'
-          element={
-            <PrivateRoute>
-              <Models />
             </PrivateRoute>
           }
         />

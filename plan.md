@@ -293,6 +293,7 @@
 - [.plan/20261202-01.md](.plan/20261202-01.md) — Gist 加密备份：做到系统设置配置备份里（已完成：age 加密 + secret gist + 密钥放 one-api.db 目录；只备现有 9 类，tokens/users 不扩展；每日校验任务已落地）
 - [.plan/20261202-02.md](.plan/20261202-02.md) — 移除命名令牌 B3（已完成：删 nap_ 模型/控制器/scope/路由与前端管理页，系统访问令牌保留；推送时远端删文件需另行处理）
 - [.plan/20261202-03.md](.plan/20261202-03.md) — 模型列表按渠道管理样式重构（已完成：拆 components/table/models/ + hooks/models/，入口从顶栏移到侧栏渠道管理下面，路由 /models 不变；功能清单 77 项对等，构建+全量测试+bun 构建通过）
+- [.plan/20261202-04.md](.plan/20261202-04.md) — 模型列表提为侧栏顶级项（已完成：与渠道管理同级，路由改为 /console/models + AdminRoute，旧 /models 路由删除不留重定向；cardProPages 补 /console/models；构建通过，未推送）
 - [.plan/20261201-01.md](.plan/20261201-01.md) — P0 上游健壮 / 安全修复移植计划（已完成：A1、A2、B1、B4、B5、A3、A4、A5 共 8 项；A2 默认值用户定为 300 秒）
 - [.plan/20261201-04.md](.plan/20261201-04.md) — Redis 空指针修复 + P2 上游移植计划（已完成：审计路径 RedisHGetObj 与限流外同类分发点；P2 A/B/C/D/R 共 28 项；A11、C5 待用户决策不做）
 - [.plan/20261201-03.md](.plan/20261201-03.md) — P0 补遗 + P1 收尾计划（已完成：A5-a 改回 POST、B3 命名令牌前端管理界面、时序抖动测试修复、RedisEnabled 测试空指针修复）
