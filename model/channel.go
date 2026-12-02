@@ -959,6 +959,11 @@ func (channel *Channel) GetOtherSettings() dto.ChannelOtherSettings {
 			_ = channel.Save()           // 保存修改
 		}
 	}
+	// vLLM / SGLang 是预设固定类型：存储的 advanced_custom 配置一律以预设
+	// 为准（与上游一致）；58 类型渠道的配置不受影响。
+	if preset := dto.GetAdvancedCustomPreset(channel.Type); preset != nil {
+		setting.AdvancedCustom = preset
+	}
 	return setting
 }
 

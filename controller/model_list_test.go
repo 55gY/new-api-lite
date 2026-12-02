@@ -254,3 +254,52 @@ func TestListModelsTokenLimitIncludesEnabledModels(t *testing.T) {
 	require.Contains(t, ids, "zz-token-routing-missing-rule-model")
 	require.Contains(t, ids, "zz-token-secondary-model")
 }
+
+func TestAddAdvancedCustomChannelDefaultsToEnabledAndListsModels(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.Create(&model.User{
+		Id:       1004,
+		Username: "model-list-advanced-custom-user",
+		Password: "password",
+		Group:    "default",
+		Status:   common.UserStatusEnabled,
+	}).Error)
+
+	otherSettings := `{"advanced_custom":{"advanced_routes":[{"incoming_path":"/v1/chat/completions","upstream_path":"/v1/chat/completions","converter":"none"}]}}`
+	requestBody, err := common.Marshal(AddChannelRequest{
+		Mode: "single",
+		Channel: &model.Channel{
+			Type:          constant.ChannelTypeAdvancedCustom,
+			Key:           "advanced-custom-key",
+			Name:          "advanced-custom-channel",
+			Models:        "zz-advanced-custom-model",
+			Group:         "default",
+			OtherSettings: otherSettings,
+		},
+	})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/", strings.NewReader(string(requestBody)))
+	AddChannel(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code)
+
+	var channel model.Channel
+	require.NoError(t, db.Where("name = ?", "advanced-custom-channel").First(&channel).Error)
+	require.Equal(t, common.ChannelStatusEnabled, channel.Status)
+	settings := channel.GetOtherSettings()
+	require.NotNil(t, settings.AdvancedCustom)
+	require.Len(t, settings.AdvancedCustom.Routes, 1)
+	assertAdvancedCustomRoute := settings.AdvancedCustom.Routes[0]
+	require.Equal(t, "/v1/chat/completions", assertAdvancedCustomRoute.IncomingPath)
+	var ability model.Ability
+	require.NoError(t, db.Where("channel_id = ? AND model = ?", channel.Id, "zz-advanced-custom-model").First(&ability).Error)
+	require.True(t, ability.Enabled)
+
+	listRecorder := httptest.NewRecorder()
+	listContext, _ := gin.CreateTestContext(listRecorder)
+	listContext.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	listContext.Set("id", 1004)
+	ListModels(listContext, constant.ChannelTypeAdvancedCustom)
+	require.Contains(t, decodeListModelsResponse(t, listRecorder), "zz-advanced-custom-model")
+}

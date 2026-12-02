@@ -28,6 +28,7 @@ import {
 } from '../../../../helpers';
 import { useIsMobile } from '../../../../hooks/common/useIsMobile';
 import {
+  ADVANCED_CUSTOM_CHANNEL_TYPES,
   CHANNEL_OPTIONS,
   MODEL_FETCHABLE_CHANNEL_TYPES,
 } from '../../../../constants';
@@ -182,6 +183,9 @@ const EditChannelModal = (props) => {
     model_mapping: '',
     param_override: '',
     status_code_mapping: '',
+    // AdvancedCustom 路由配置 JSON 文本（存入 settings.advanced_custom，
+    // 仅 58/62/63 类型渠道使用；62/63 走后端预设，见提交时的说明）
+    advanced_custom: '',
     models: [],
     auto_ban: 1,
     test_model: '',
@@ -838,6 +842,10 @@ const EditChannelModal = (props) => {
           data.claude_beta_query = parsedSettings.claude_beta_query || false;
           data.ollama_openai_chat =
             parsedSettings.ollama_openai_chat || false;
+          // AdvancedCustom 路由配置 JSON（仅 58/62/63 类型渠道使用）
+          data.advanced_custom = parsedSettings.advanced_custom
+            ? JSON.stringify(parsedSettings.advanced_custom, null, 2)
+            : '';
           data.upstream_model_update_check_enabled =
             parsedSettings.upstream_model_update_check_enabled === true;
           data.upstream_model_update_auto_sync_enabled =
@@ -869,6 +877,7 @@ const EditChannelModal = (props) => {
           data.allow_speed = false;
           data.claude_beta_query = false;
           data.ollama_openai_chat = false;
+          data.advanced_custom = '';
           data.upstream_model_update_check_enabled = false;
           data.upstream_model_update_auto_sync_enabled = false;
           data.upstream_model_update_last_check_time = 0;
@@ -888,6 +897,7 @@ const EditChannelModal = (props) => {
         data.allow_speed = false;
         data.claude_beta_query = false;
         data.ollama_openai_chat = false;
+        data.advanced_custom = '';
         data.upstream_model_update_check_enabled = false;
         data.upstream_model_update_auto_sync_enabled = false;
         data.upstream_model_update_last_check_time = 0;
@@ -1647,6 +1657,31 @@ const EditChannelModal = (props) => {
         localInputs.is_enterprise_account === true;
     }
 
+    // AdvancedCustom 路由配置（58/62/63）：文本域里的 JSON 写入
+    // settings.advanced_custom；非法 JSON 报错不保存。注意：62/63
+    //（vLLM/SGLang）走后端预设，读取时会被预设覆盖，文本域仅作查看；
+    // 真正可编辑的是 58（Advanced Custom）渠道。
+    if (ADVANCED_CUSTOM_CHANNEL_TYPES.has(localInputs.type)) {
+      const rawAdvancedCustom =
+        typeof localInputs.advanced_custom === 'string'
+          ? localInputs.advanced_custom.trim()
+          : '';
+      if (rawAdvancedCustom !== '') {
+        if (!verifyJSON(rawAdvancedCustom)) {
+          showInfo(t('Advanced Custom 配置必须是合法的 JSON 格式！'));
+          return;
+        }
+        try {
+          settings.advanced_custom = JSON.parse(rawAdvancedCustom);
+        } catch (error) {
+          showInfo(t('Advanced Custom 配置必须是合法的 JSON 格式！'));
+          return;
+        }
+      } else {
+        delete settings.advanced_custom;
+      }
+    }
+
     // type === 33 (AWS): 保存 aws_key_type 到 settings
     if (localInputs.type === 33) {
       settings.aws_key_type = localInputs.aws_key_type || 'ak_sk';
@@ -1744,6 +1779,8 @@ const EditChannelModal = (props) => {
     delete localInputs.allow_speed;
     delete localInputs.claude_beta_query;
     delete localInputs.ollama_openai_chat;
+    // advanced_custom 已写入 settings.advanced_custom，不应作为顶层字段发送。
+    delete localInputs.advanced_custom;
     localInputs.disable_auto_test = localInputs.disable_auto_test ? 1 : 0;
     delete localInputs.upstream_model_update_check_enabled;
     delete localInputs.upstream_model_update_auto_sync_enabled;
@@ -2344,6 +2381,83 @@ const EditChannelModal = (props) => {
                     }
                     showClear
                   />
+                  {ADVANCED_CUSTOM_CHANNEL_TYPES.has(inputs.type) && (
+                    <Form.TextArea
+                      field='advanced_custom'
+                      label={t('Advanced Custom 配置')}
+                      placeholder={
+                        t('路由配置 JSON，例如：') +
+                        '\n{\n  "advanced_routes": [\n    {\n      "incoming_path": "/v1/chat/completions",\n      "upstream_path": "/v1/chat/completions",\n      "converter": "none",\n      "auth": {\n        "type": "header",\n        "name": "Authorization",\n        "value": "Bearer {api_key}"\n      }\n    },\n    {\n      "incoming_path": "/v1/responses",\n      "upstream_path": "/v1/chat/completions",\n      "converter": "openai_responses_to_openai_chat_completions"\n    }\n  ]\n}'
+                      }
+                      autosize
+                      onChange={(value) =>
+                        handleInputChange('advanced_custom', value)
+                      }
+                      extraText={
+                        <div className='flex flex-col gap-1'>
+                          <div className='flex gap-2 flex-wrap items-center'>
+                            <Text
+                              className='!text-semi-color-primary cursor-pointer'
+                              onClick={() =>
+                                handleInputChange(
+                                  'advanced_custom',
+                                  JSON.stringify(
+                                    {
+                                      advanced_routes: [
+                                        {
+                                          incoming_path:
+                                            '/v1/chat/completions',
+                                          upstream_path:
+                                            '/v1/chat/completions',
+                                          converter: 'none',
+                                          auth: {
+                                            type: 'header',
+                                            name: 'Authorization',
+                                            value: 'Bearer {api_key}',
+                                          },
+                                        },
+                                        {
+                                          incoming_path: '/v1/responses',
+                                          upstream_path:
+                                            '/v1/chat/completions',
+                                          converter:
+                                            'openai_responses_to_openai_chat_completions',
+                                        },
+                                      ],
+                                    },
+                                    null,
+                                    2,
+                                  ),
+                                )
+                              }
+                            >
+                              {t('填入模板')}
+                            </Text>
+                            <Text
+                              className='!text-semi-color-primary cursor-pointer'
+                              onClick={() =>
+                                formatJsonField('advanced_custom')
+                              }
+                            >
+                              {t('格式化')}
+                            </Text>
+                          </div>
+                          <div>
+                            <Text type='tertiary' size='small'>
+                              {inputs.type === 58
+                                ? t(
+                                    '路由键为 advanced_routes；converter 可用 none 或各协议转换 ID，留空则保存时清除配置。',
+                                  )
+                                : t(
+                                    'vLLM / SGLang 使用后端预设路由，此处仅作查看，保存后仍以预设为准。',
+                                  )}
+                            </Text>
+                          </div>
+                        </div>
+                      }
+                      showClear
+                    />
+                  )}
                   <JSONEditor
                     key={`status_code_mapping-${isEdit ? channelId : 'new'}`}
                     field='status_code_mapping'

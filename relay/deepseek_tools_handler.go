@@ -31,8 +31,9 @@ func DeepSeekToolsHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIErr
 		constant.ChannelTypeNewAPI,
 		constant.ChannelTypeSub2API:
 	default:
-		// lite 没有 AdvancedCustom 适配器（constant 保留编号，C1 未移植），
-		// 也不接其他渠道；返回可重试错误，让分发层换一个可能支持的渠道。
+		// AdvancedCustom 适配器已在 C1 第一轮落地，但 tools 路由
+		// （/v1/tools/search|fetch）仍不经它分发；返回可重试错误，
+		// 让分发层换一个可能支持的渠道。
 		return types.NewError(
 			fmt.Errorf("channel does not support %s", c.Request.URL.Path),
 			types.ErrorCodeInvalidRequest,

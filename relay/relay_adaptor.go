@@ -3,6 +3,7 @@ package relay
 import (
 	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/relay/channel"
+	"github.com/55gY/new-api-lite/relay/channel/advancedcustom"
 	"github.com/55gY/new-api-lite/relay/channel/ali"
 	"github.com/55gY/new-api-lite/relay/channel/aws"
 	"github.com/55gY/new-api-lite/relay/channel/baidu"
@@ -113,6 +114,8 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &newapi.Adaptor{}
 	case constant.APITypeSub2API:
 		return &sub2api.Adaptor{}
+	case constant.APITypeAdvancedCustom:
+		return &advancedcustom.Adaptor{}
 	}
 	return nil
 }

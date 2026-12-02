@@ -33,6 +33,22 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 			constant.EndpointTypeOpenAIResponse,
 			constant.EndpointTypeAnthropic,
 		}
+	case constant.ChannelTypeVLLM, constant.ChannelTypeSGLang:
+		// 端点列表按 dto.GetAdvancedCustomPreset 的路由逐项映射（common 不能
+		// 引用 dto，见 dto/advanced_custom_presets.go 的落点说明）：
+		// /v1/chat/completions->OpenAI、/v1/responses->OpenAIResponse、
+		// /v1/embeddings->Embeddings、/v1/messages->Anthropic；
+		// SGLang 另有 /v1/rerank->JinaRerank。/v1/completions 与 /v1/models
+		// 无端点映射。一致性由 model/channel_presets_test.go 钉住。
+		endpointTypes = []constant.EndpointType{
+			constant.EndpointTypeOpenAI,
+			constant.EndpointTypeOpenAIResponse,
+			constant.EndpointTypeEmbeddings,
+			constant.EndpointTypeAnthropic,
+		}
+		if channelType == constant.ChannelTypeSGLang {
+			endpointTypes = append(endpointTypes, constant.EndpointTypeJinaRerank)
+		}
 	default:
 		if IsOpenAIResponseOnlyModel(modelName) {
 			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIResponse}

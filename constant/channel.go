@@ -55,10 +55,12 @@ const (
 	ChannelTypeSora           = 55
 	ChannelTypeReplicate      = 56
 	ChannelTypeCodex          = 57
-	ChannelTypeAdvancedCustom = 58 // 保留编号（与上游一致）；C1 未移植，无适配器
+	ChannelTypeAdvancedCustom = 58 // 保留编号（与上游一致）；C1 第一轮已移植适配器
 	ChannelTypeSub2API        = 59
 	ChannelTypeNewAPI         = 60
-	ChannelTypeDummy          // this one is only for count, do not add any channel after this
+	ChannelTypeVLLM           = 62 // 与上游一致；C4 预设映射到 advanced_custom（61 为上游 TaskPlugin，lite 已移除）
+	ChannelTypeSGLang         = 63 // 与上游一致；C4 预设映射到 advanced_custom
+	ChannelTypeDummy               // this one is only for count, do not add any channel after this
 
 )
 
@@ -121,9 +123,12 @@ var ChannelBaseURLs = []string{
 	"https://api.openai.com",                    //55
 	"https://api.replicate.com",                 //56
 	"https://chatgpt.com",                       //57
-	"",                                          //58 AdvancedCustom（保留编号，无适配器）
+	"",                                          //58 AdvancedCustom（上游地址由用户在路由里填写）
 	"",                                          //59 Sub2API（上游地址由用户填写）
 	"",                                          //60 NewAPI（上游地址由用户填写）
+	"",                                          //61 上游 TaskPlugin，lite 已移除，保留占位以对齐编号
+	"",                                          //62 vLLM（上游地址由用户填写，路由走 advanced_custom 预设）
+	"",                                          //63 SGLang（上游地址由用户填写，路由走 advanced_custom 预设）
 }
 
 var ChannelTypeNames = map[int]string{
@@ -184,6 +189,8 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeAdvancedCustom: "AdvancedCustom",
 	ChannelTypeSub2API:        "Sub2API",
 	ChannelTypeNewAPI:         "NewAPI",
+	ChannelTypeVLLM:           "vLLM",
+	ChannelTypeSGLang:         "SGLang",
 }
 
 func GetChannelTypeName(channelType int) string {

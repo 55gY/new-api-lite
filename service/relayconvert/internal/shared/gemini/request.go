@@ -241,6 +241,13 @@ func clampThinkingBudget(modelName string, budget int) int {
 	return budget
 }
 
+// ThinkingBudgetForEffort 按 effort 返回模型的 thinking budget：
+// high 取模型上限的 80%、medium 50%、low 20%、minimal 5%，
+// 再按模型上下限钳制；供 responses→gemini 等跨协议转换复用同一张表。
+func ThinkingBudgetForEffort(modelName string, effort string) int {
+	return clampThinkingBudgetByEffort(modelName, effort)
+}
+
 func clampThinkingBudgetByEffort(modelName string, effort string) int {
 	isNew25Pro := isNew25ProModel(modelName)
 	is25FlashLite := is25FlashLiteModel(modelName)

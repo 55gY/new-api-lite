@@ -1,0 +1,31 @@
+package relay
+
+import (
+	"testing"
+
+	"github.com/55gY/new-api-lite/common"
+	"github.com/55gY/new-api-lite/constant"
+	"github.com/55gY/new-api-lite/relay/channel/advancedcustom"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// 修前对照：ChannelTypeAdvancedCustom（58）到 APIType 的映射与
+// GetAdaptor 分支在实现前不存在；映射失败会回退到 OpenAI adaptor，
+// 本测试在实现前 FAIL，实现后通过。
+// 注意：GetAdaptor 的入参是 APIType 不是 ChannelType，58 是渠道类型，
+// 故先经 ChannelType2APIType(58) 映射再查 GetAdaptor。
+
+func TestGetAdaptorAdvancedCustom(t *testing.T) {
+	apiType, ok := common.ChannelType2APIType(constant.ChannelTypeAdvancedCustom)
+	require.True(t, ok, "ChannelTypeAdvancedCustom must map to an API type")
+	assert.NotEqual(t, constant.APITypeOpenAI, apiType, "must not fall back to OpenAI")
+
+	adaptor := GetAdaptor(apiType)
+	require.NotNil(t, adaptor)
+	ac, ok := adaptor.(*advancedcustom.Adaptor)
+	require.True(t, ok, "got %T", adaptor)
+	require.NotNil(t, ac)
+	assert.Equal(t, "advanced_custom", adaptor.GetChannelName())
+	assert.NotEmpty(t, adaptor.GetModelList())
+}

@@ -312,7 +312,11 @@ type Message struct {
 	Reasoning        *string         `json:"reasoning,omitempty"`
 	ToolCalls        json.RawMessage `json:"tool_calls,omitempty"`
 	ToolCallId       string          `json:"tool_call_id,omitempty"`
-	parsedContent    []MediaContent
+	// Annotations 是 Chat 响应的官方字段；responses→chat 响应转换把
+	// Responses 输出里的 url_citation 等注释转到这里（上游
+	// ResponsesResponseToChatCompletionsResponse）。
+	Annotations   json.RawMessage `json:"annotations,omitempty"`
+	parsedContent []MediaContent
 	//parsedStringContent *string
 }
 

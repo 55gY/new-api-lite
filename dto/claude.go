@@ -28,12 +28,23 @@ type ClaudeMediaMessage struct {
 	Signature    string               `json:"signature,omitempty"`
 	Delta        string               `json:"delta,omitempty"`
 	CacheControl json.RawMessage      `json:"cache_control,omitempty"`
+	// Citations 承载 responses→claude 响应转换从 url_citation 注释转来的
+	// web_search_result_location 引用（上游 to_claude_messages_resp.go）。
+	Citations json.RawMessage `json:"citations,omitempty"`
 	// tool_calls
 	Id        string `json:"id,omitempty"`
 	Name      string `json:"name,omitempty"`
 	Input     any    `json:"input,omitempty"`
 	Content   any    `json:"content,omitempty"`
 	ToolUseId string `json:"tool_use_id,omitempty"`
+	// hosted-tool 流式桥字段（第二轮 Phase 3）：server_tool_use /
+	// mcp_tool_use 内容块的来源信息（对照上游 relaykit dto）。
+	Caller     json.RawMessage `json:"caller,omitempty"`
+	ServerName string          `json:"server_name,omitempty"`
+	IsError    *bool           `json:"is_error,omitempty"`
+	// ErrorCode is a relaykit compatibility extension. Claude places provider
+	// errors on the content payload; the field keeps the bridge readable.
+	ErrorCode string `json:"error_code,omitempty"`
 }
 
 func (c *ClaudeMediaMessage) SetText(s string) {

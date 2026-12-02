@@ -150,6 +150,11 @@ export const CHANNEL_OPTIONS = [
     label: 'Codex (OpenAI OAuth)',
   },
   {
+    value: 58,
+    color: 'blue',
+    label: 'Advanced Custom',
+  },
+  {
     value: 59,
     color: 'blue',
     label: 'Sub2API',
@@ -159,11 +164,26 @@ export const CHANNEL_OPTIONS = [
     color: 'blue',
     label: 'New API',
   },
+  {
+    value: 62,
+    color: 'blue',
+    label: 'vLLM',
+  },
+  {
+    value: 63,
+    color: 'blue',
+    label: 'SGLang',
+  },
 ];
+
+// 使用 AdvancedCustom 路由配置的渠道类型：58 为用户自定义，62/63 走预设
+// （vLLM/SGLang，见后端 dto.GetAdvancedCustomPreset）。
+export const ADVANCED_CUSTOM_CHANNEL_TYPES = new Set([58, 62, 63]);
 
 // Channel types that support upstream model list fetching in UI.
 export const MODEL_FETCHABLE_CHANNEL_TYPES = new Set([
   1, 4, 14, 34, 17, 26, 27, 24, 47, 25, 20, 23, 31, 40, 42, 48, 43, 59, 60,
+  62, 63,
 ]);
 
 export const MODEL_TABLE_PAGE_SIZE = 10;

@@ -252,7 +252,7 @@
 
 ## 详细计划索引
 
-- [.plan/20260721-01.md](.plan/20260721-01.md) — relay层安全修复与功能增强移植计划（仅剩已丢弃/暂缓项：P2-2 Gemini Responses 已完成；P2-1 完整注册表已丢弃；P2-3 随 C1 暂缓；P3-1 C1 暂缓待用户拍板）
+- [.plan/20260721-01.md](.plan/20260721-01.md) — relay层安全修复与功能增强移植计划（C1 两轮均已完成并结案，见 .plan/20261201-06.md 与 .plan/20261201-07.md；P2-1 完整注册表已丢弃；仅剩按需项：image 与 DeepSeek tools 经 AdvancedCustom 分发已评估留待按需）
 - [.plan/20260722-01.md](.plan/20260722-01.md) — 安全优化与代码健康度提升计划（Phase A–F 已完成并验证，含 H1 全量/Uptime 整体移除/H6 清理；仅剩已丢弃项：I1 完整翻译与 Phase G F2 健康看板已丢弃，见 .plan/20261201-05.md）
 - [.plan/20260731-01.md](.plan/20260731-01.md) — 渠道测试报错定位与测试报错中文化计划（已完成：定位 `invalid character '<'` 根因为上游 WAF 网页响应；新增网页响应拦截与测试报错中文化）
 - [.plan/20260815-01.md](.plan/20260815-01.md) — 渠道模型重定向映射修复计划（已完成：静态验证通过；当前环境缺少 Bun，未执行 Bun 生产构建）
@@ -288,6 +288,8 @@
 - [.plan/20260909-01.md](.plan/20260909-01.md) — auto 自动路由增强实施计划（已完成：候选集增量维护、防递归解析、短 TTL 最近成功、定时失效清理与 300 分钟默认值，提交 13862cf / ed42d3f）
 - [.plan/20261201-02.md](.plan/20261201-02.md) — P0 补遗 + P1 上游移植计划（已完成：A4 补遗、A5-a 新状态端点、A3 小项、P1 A/B/C/D 四组共 25 项；C1/C4 已评估不做）
 - [.plan/20261201-05.md](.plan/20261201-05.md) — 移植收尾计划（已完成：审计分流 + P2-2 Gemini Responses + D2 证书校验缺口 + R10 DeepSeek Search/Fetch 分流 + C1 可行性评估；C1 分两轮、本轮暂缓待用户拍板）
+- [.plan/20261201-06.md](.plan/20261201-06.md) — C1 第一轮：advancedcustom 渠道移植（已完成：配置模型 + Converter ID 与 mini 分发 + adaptor 本体 + P2-3 + C4 预设 + 前端 JSON 编辑器；覆盖 8/10 转换器；第二轮 responses 源头流式与 responses→claude/gemini 待办）
+- [.plan/20261201-07.md](.plan/20261201-07.md) — C1 第二轮：responses 源头转换器补齐（已完成：字段漂移待补 + responses→claude/gemini 请求 + responses→chat/claude 响应非流式与流式回填；转换器 10/10 接通；image 与 DeepSeek tools 分发已评估留待按需；C1 结案）
 - [.plan/20261201-01.md](.plan/20261201-01.md) — P0 上游健壮 / 安全修复移植计划（已完成：A1、A2、B1、B4、B5、A3、A4、A5 共 8 项；A2 默认值用户定为 300 秒）
 - [.plan/20261201-04.md](.plan/20261201-04.md) — Redis 空指针修复 + P2 上游移植计划（已完成：审计路径 RedisHGetObj 与限流外同类分发点；P2 A/B/C/D/R 共 28 项；A11、C5 待用户决策不做）
 - [.plan/20261201-03.md](.plan/20261201-03.md) — P0 补遗 + P1 收尾计划（已完成：A5-a 改回 POST、B3 命名令牌前端管理界面、时序抖动测试修复、RedisEnabled 测试空指针修复）

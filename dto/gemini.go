@@ -239,6 +239,10 @@ func (g *GeminiInlineData) UnmarshalJSON(data []byte) error {
 }
 
 type FunctionCall struct {
+	// ID 是 Gemini 协议的可选字段，标识与之配对的 function_response；
+	// responses→gemini 请求转换把 function_call item 的 call_id 写在这里
+	//（上游 responsesFunctionCallItemToGeminiPart）。
+	ID           string `json:"id,omitempty"`
 	FunctionName string `json:"name"`
 	Arguments    any    `json:"args"`
 }
