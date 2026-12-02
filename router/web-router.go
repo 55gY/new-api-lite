@@ -19,7 +19,6 @@ type ThemeAssets struct {
 
 func SetWebRouter(router *gin.Engine, assets ThemeAssets) {
 	router.Use(gzip.Gzip(gzip.DefaultCompression))
-	router.Use(middleware.GlobalWebRateLimit(assets.ClassicFileSystem))
 	router.Use(middleware.Cache())
 	router.Use(static.Serve("/", assets.ClassicFileSystem))
 	router.NoRoute(func(c *gin.Context) {

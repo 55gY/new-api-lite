@@ -40,7 +40,7 @@ func TestRedisHGetObjNilClient(t *testing.T) {
 
 func TestRedisGetNilClient(t *testing.T) {
 	setNilRedisClient(t)
-	val, err := RedisGet("notify_limit:1:email:2026120114")
+	val, err := RedisGet("test:nil:key")
 	assert.Empty(t, val)
 	require.ErrorIs(t, err, redis.Nil, "RDB=nil 时 RedisGet 应按缓存未命中回落")
 }

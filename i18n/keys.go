@@ -186,12 +186,6 @@ const (
 	MsgTwoFACodeInvalid   = "twofa.code_invalid"
 )
 
-// Rate limit related messages
-const (
-	MsgRateLimitReached      = "rate_limit.reached"
-	MsgRateLimitTotalReached = "rate_limit.total_reached"
-)
-
 // Setting related messages
 const (
 	MsgSettingInvalidType      = "setting.invalid_type"

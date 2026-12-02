@@ -53,7 +53,7 @@ func TestClientCreateGistIsSecret(t *testing.T) {
 		return jsonResponse(201, `{"id":"abc123","history":[{"version":"deadbeef"}]}`), nil
 	})
 
-	id, sha, err := newTestClient(t, rt).CreateGist(context.Background(), "backup.age", "ciphertext")
+	id, sha, err := newTestClient(t, rt).CreateGist(context.Background(), "new-api-lite", "ciphertext")
 	if err != nil {
 		t.Fatalf("创建 gist 失败：%v", err)
 	}
@@ -72,7 +72,7 @@ func TestClientCreateGistIsSecret(t *testing.T) {
 	if !ok {
 		t.Fatalf("创建请求缺少 files 字段：%v", gotBody)
 	}
-	file, ok := files["backup.age"].(map[string]any)
+	file, ok := files["new-api-lite"].(map[string]any)
 	if !ok || file["content"] != "ciphertext" {
 		t.Fatalf("创建请求文件内容不对：%v", files)
 	}
@@ -86,7 +86,7 @@ func TestClientCreateGistRejectsEmptyToken(t *testing.T) {
 	})
 	c := newTestClient(t, rt)
 	c.Token = ""
-	if _, _, err := c.CreateGist(context.Background(), "backup.age", "x"); err == nil {
+	if _, _, err := c.CreateGist(context.Background(), "new-api-lite", "x"); err == nil {
 		t.Fatal("无 PAT 时创建居然发出了请求，想要先报错")
 	}
 	if called {
@@ -106,7 +106,7 @@ func TestClientUpdateGist(t *testing.T) {
 		return jsonResponse(200, `{"id":"abc123","history":[{"version":"cafebabe"}]}`), nil
 	})
 
-	sha, err := newTestClient(t, rt).UpdateGist(context.Background(), "abc123", "backup.age", "new-ciphertext")
+	sha, err := newTestClient(t, rt).UpdateGist(context.Background(), "abc123", "new-api-lite", "new-ciphertext")
 	if err != nil {
 		t.Fatalf("更新 gist 失败：%v", err)
 	}
@@ -120,9 +120,62 @@ func TestClientUpdateGist(t *testing.T) {
 	if !ok {
 		t.Fatalf("更新请求缺少 files 字段：%v", gotBody)
 	}
-	file, ok := files["backup.age"].(map[string]any)
+	file, ok := files["new-api-lite"].(map[string]any)
 	if !ok || file["content"] != "new-ciphertext" {
 		t.Fatalf("更新请求文件内容不对：%v", files)
+	}
+}
+
+func TestClientUpdateGistDeletesLegacyFile(t *testing.T) {
+	var gotBody map[string]any
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if err := common.Unmarshal(body, &gotBody); err != nil {
+			t.Fatalf("更新请求体不是合法 JSON：%v", err)
+		}
+		return jsonResponse(200, `{"id":"abc123","history":[{"version":"cafebabe"}]}`), nil
+	})
+
+	if _, err := newTestClient(t, rt).UpdateGist(context.Background(), "abc123", "new-api-lite", "new-ciphertext"); err != nil {
+		t.Fatalf("更新 gist 失败：%v", err)
+	}
+	files, ok := gotBody["files"].(map[string]any)
+	if !ok {
+		t.Fatalf("更新请求缺少 files 字段：%v", gotBody)
+	}
+	file, ok := files["new-api-lite"].(map[string]any)
+	if !ok || file["content"] != "new-ciphertext" {
+		t.Fatalf("更新请求文件内容不对：%v", files)
+	}
+	// 过渡：旧名文件必须置 null 删掉，否则 gist 里新旧两个文件并存。
+	legacy, hasLegacy := files[gistbackup.LegacyBackupFileName]
+	if !hasLegacy {
+		t.Fatalf("更新请求没有删除旧名文件：%v", files)
+	}
+	if legacy != nil {
+		t.Fatalf("旧名文件删除项应为 null，实际为 %v", legacy)
+	}
+}
+
+func TestClientUpdateGistLegacyNameNoSelfDelete(t *testing.T) {
+	var gotBody map[string]any
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if err := common.Unmarshal(body, &gotBody); err != nil {
+			t.Fatalf("更新请求体不是合法 JSON：%v", err)
+		}
+		return jsonResponse(200, `{"id":"abc123","history":[{"version":"cafebabe"}]}`), nil
+	})
+
+	if _, err := newTestClient(t, rt).UpdateGist(context.Background(), "abc123", gistbackup.LegacyBackupFileName, "ciphertext"); err != nil {
+		t.Fatalf("更新 gist 失败：%v", err)
+	}
+	files, ok := gotBody["files"].(map[string]any)
+	if !ok {
+		t.Fatalf("更新请求缺少 files 字段：%v", gotBody)
+	}
+	if len(files) != 1 {
+		t.Fatalf("用旧名更新时 files 应只有 1 项（不得自删），实际为 %v", files)
 	}
 }
 
@@ -131,10 +184,10 @@ func TestClientGetGistFile(t *testing.T) {
 		if r.Method != "GET" || r.URL.Path != "/gists/abc123" {
 			t.Fatalf("读取请求为 %s %s，想要 GET /gists/abc123", r.Method, r.URL.Path)
 		}
-		return jsonResponse(200, `{"id":"abc123","history":[{"version":"v1"}],"files":{"backup.age":{"filename":"backup.age","content":"ciphertext","truncated":false,"size":10}}}`), nil
+		return jsonResponse(200, `{"id":"abc123","history":[{"version":"v1"}],"files":{"new-api-lite":{"filename":"new-api-lite","content":"ciphertext","truncated":false,"size":10}}}`), nil
 	})
 
-	content, sha, err := newTestClient(t, rt).GetGistFile(context.Background(), "abc123", "backup.age")
+	content, sha, err := newTestClient(t, rt).GetGistFile(context.Background(), "abc123", "new-api-lite")
 	if err != nil {
 		t.Fatalf("读取 gist 失败：%v", err)
 	}
@@ -148,9 +201,9 @@ func TestClientGetGistFileTruncatedFollowsRawURL(t *testing.T) {
 	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		requests++
 		if r.URL.String() == "https://api.github.com/gists/abc123" {
-			return jsonResponse(200, `{"id":"abc123","history":[{"version":"v2"}],"files":{"backup.age":{"filename":"backup.age","content":"partial","truncated":true,"raw_url":"https://gist.githubusercontent.com/u/abc123/raw/backup.age","size":2048}}}`), nil
+			return jsonResponse(200, `{"id":"abc123","history":[{"version":"v2"}],"files":{"new-api-lite":{"filename":"new-api-lite","content":"partial","truncated":true,"raw_url":"https://gist.githubusercontent.com/u/abc123/raw/new-api-lite","size":2048}}}`), nil
 		}
-		if r.URL.String() == "https://gist.githubusercontent.com/u/abc123/raw/backup.age" {
+		if r.URL.String() == "https://gist.githubusercontent.com/u/abc123/raw/new-api-lite" {
 			if r.Header.Get("Authorization") != "Bearer test-pat" {
 				t.Fatalf("raw_url 请求缺少 Authorization 头")
 			}
@@ -160,7 +213,7 @@ func TestClientGetGistFileTruncatedFollowsRawURL(t *testing.T) {
 		return nil, nil
 	})
 
-	content, sha, err := newTestClient(t, rt).GetGistFile(context.Background(), "abc123", "backup.age")
+	content, sha, err := newTestClient(t, rt).GetGistFile(context.Background(), "abc123", "new-api-lite")
 	if err != nil {
 		t.Fatalf("截断文件读取失败：%v", err)
 	}
@@ -177,10 +230,10 @@ func TestClientGetGistFileTooLargeErrors(t *testing.T) {
 	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		requests++
 		// 11MB：超过 raw_url 10MB 上限，必须明确报错，绝不静默取不全。
-		return jsonResponse(200, `{"id":"abc123","history":[{"version":"v3"}],"files":{"backup.age":{"filename":"backup.age","content":"","truncated":true,"raw_url":"https://gist.githubusercontent.com/u/abc123/raw/backup.age","size":11534336}}}`), nil
+		return jsonResponse(200, `{"id":"abc123","history":[{"version":"v3"}],"files":{"new-api-lite":{"filename":"new-api-lite","content":"","truncated":true,"raw_url":"https://gist.githubusercontent.com/u/abc123/raw/new-api-lite","size":11534336}}}`), nil
 	})
 
-	if _, _, err := newTestClient(t, rt).GetGistFile(context.Background(), "abc123", "backup.age"); err == nil {
+	if _, _, err := newTestClient(t, rt).GetGistFile(context.Background(), "abc123", "new-api-lite"); err == nil {
 		t.Fatal("超过 10MB 的文件居然读取成功了，想要明确报错")
 	}
 	if requests != 1 {
@@ -195,7 +248,7 @@ func TestClientRateLimitError(t *testing.T) {
 		return resp, nil
 	})
 
-	_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "backup.age", "x")
+	_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "new-api-lite", "x")
 	if err == nil {
 		t.Fatal("429 居然没报错")
 	}
@@ -222,7 +275,7 @@ func TestClientRateLimitRetryAfterHTTPDate(t *testing.T) {
 		return resp, nil
 	})
 
-	_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "backup.age", "x")
+	_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "new-api-lite", "x")
 	if err == nil {
 		t.Fatal("403 居然没报错")
 	}
@@ -253,7 +306,7 @@ func TestClientNonRetryableErrors(t *testing.T) {
 		rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			return jsonResponse(tc.status, `{"message":"boom"}`), nil
 		})
-		_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "backup.age", "x")
+		_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "new-api-lite", "x")
 		if err == nil {
 			t.Fatalf("HTTP %d 居然没报错", tc.status)
 		}
@@ -267,7 +320,7 @@ func TestClientTransportErrorIsRetryable(t *testing.T) {
 	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return nil, errors.New("dial tcp: connection refused")
 	})
-	_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "backup.age", "x")
+	_, _, err := newTestClient(t, rt).CreateGist(context.Background(), "new-api-lite", "x")
 	if err == nil {
 		t.Fatal("传输错误居然没报错")
 	}

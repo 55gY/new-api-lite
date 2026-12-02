@@ -173,9 +173,6 @@ twofa.already_exists: "使用者已存在2FA設定"
 twofa.record_id_empty: "2FA記錄ID不能為空"
 twofa.code_invalid: "驗證碼或備用碼不正確"
 
-# Rate limit messages
-rate_limit.reached: "您已達到請求數限制：{{.Minutes}}分鐘內最多請求{{.Max}}次"
-rate_limit.total_reached: "您已達到總請求數限制：{{.Minutes}}分鐘內最多請求{{.Max}}次，包括失敗次數"
 
 # Setting messages
 setting.invalid_type: "無效的預警類型"

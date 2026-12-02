@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 // 模型列表搜索 + 复制 + 刷新：原样搬自 web/classic/src/pages/Models/index.jsx 的 renderHeader 操作行。
-// actionsSlot（批量操作下拉）渲染在复制与刷新之间，保持原操作行顺序不变。
+// 批量操作下拉（ModelsActions）由组装层挂在 CardPro 的 actionsArea，不再经 actionsSlot 嵌在这里。
 
 import React from 'react';
 import { Button, Input } from '@douyinfe/semi-ui';
@@ -34,7 +34,6 @@ const ModelsFilters = ({
   copyModels,
   fetchModels,
   loading,
-  actionsSlot,
 }) => {
   return (
     <>
@@ -61,7 +60,6 @@ const ModelsFilters = ({
       >
         {t('复制')}
       </Button>
-      {actionsSlot}
       <Button icon={<IconRefresh />} onClick={fetchModels} loading={loading}>
         {t('刷新')}
       </Button>

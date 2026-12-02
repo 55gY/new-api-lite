@@ -674,7 +674,7 @@ func configBackupOptionCategory(key string) (string, bool) {
 		return ConfigBackupCategoryPerformance, true
 	case strings.HasPrefix(key, "fetch_setting."), strings.HasPrefix(key, "legal."):
 		return ConfigBackupCategorySecurity, true
-	case strings.HasPrefix(key, "general_setting."), strings.HasPrefix(key, "monitor_setting."), strings.HasPrefix(key, "token_setting."), strings.HasPrefix(key, "channel_affinity_setting."), strings.HasPrefix(key, "Automatic"), key == "ChannelDisableThreshold", key == "RetryTimes", key == "ModelRequestRateLimitCount", key == "ModelRequestRateLimitDurationMinutes", key == "ModelRequestRateLimitSuccessCount", key == "ModelRequestRateLimitGroup", key == "UserUsableGroups", key == "CheckSensitiveEnabled", key == "CheckSensitiveOnPromptEnabled", key == "StopOnSensitiveEnabled", key == "SensitiveWords":
+	case strings.HasPrefix(key, "general_setting."), strings.HasPrefix(key, "monitor_setting."), strings.HasPrefix(key, "token_setting."), strings.HasPrefix(key, "channel_affinity_setting."), strings.HasPrefix(key, "Automatic"), key == "ChannelDisableThreshold", key == "RetryTimes", key == "UserUsableGroups", key == "CheckSensitiveEnabled", key == "CheckSensitiveOnPromptEnabled", key == "StopOnSensitiveEnabled", key == "SensitiveWords":
 		return ConfigBackupCategoryOperation, true
 	default:
 		return ConfigBackupCategorySystem, true

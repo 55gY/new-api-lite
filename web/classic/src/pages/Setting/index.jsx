@@ -23,7 +23,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Settings,
-  Gauge,
   Shapes,
   Cog,
   MoreHorizontal,
@@ -36,7 +35,6 @@ import ConfigBackupSetting from '../../components/settings/ConfigBackupSetting';
 import { isRoot } from '../../helpers';
 import OtherSetting from '../../components/settings/OtherSetting';
 import OperationSetting from '../../components/settings/OperationSetting';
-import RateLimitSetting from '../../components/settings/RateLimitSetting';
 import ModelSetting from '../../components/settings/ModelSetting';
 import PerformanceSetting from '../../components/settings/PerformanceSetting';
 
@@ -57,16 +55,6 @@ const Setting = () => {
       ),
       content: <OperationSetting />,
       itemKey: 'operation',
-    });
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <Gauge size={18} />
-          {t('速率限制设置')}
-        </span>
-      ),
-      content: <RateLimitSetting />,
-      itemKey: 'ratelimit',
     });
     panes.push({
       tab: (

@@ -163,7 +163,7 @@ func auditResponseSuccess(status int, body []byte) bool {
 	return status < 400
 }
 
-// TokenOperationAudit runs after UserAuth and before endpoint rate limits.
+// TokenOperationAudit runs after UserAuth and before the endpoint handler.
 // Handlers add only allowlisted metadata; neither bodies nor raw errors are persisted.
 func TokenOperationAudit() gin.HandlerFunc {
 	return func(c *gin.Context) {

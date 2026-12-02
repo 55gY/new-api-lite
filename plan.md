@@ -294,6 +294,9 @@
 - [.plan/20261202-02.md](.plan/20261202-02.md) — 移除命名令牌 B3（已完成：删 nap_ 模型/控制器/scope/路由与前端管理页，系统访问令牌保留；推送时远端删文件需另行处理）
 - [.plan/20261202-03.md](.plan/20261202-03.md) — 模型列表按渠道管理样式重构（已完成：拆 components/table/models/ + hooks/models/，入口从顶栏移到侧栏渠道管理下面，路由 /models 不变；功能清单 77 项对等，构建+全量测试+bun 构建通过）
 - [.plan/20261202-04.md](.plan/20261202-04.md) — 模型列表提为侧栏顶级项（已完成：与渠道管理同级，路由改为 /console/models + AdminRoute，旧 /models 路由删除不留重定向；cardProPages 补 /console/models；构建通过，未推送）
+- [.plan/20261202-05.md](.plan/20261202-05.md) — 模型列表三件事：审计日志开关 + 删表头卡片 + 前端分页（已完成：设置页补 audit 开关；删 ModelsHeader 封面卡片；模型列表改前端分页 CardPro + createCardProPagination，后端不动；历史整理后三件各一提交）
 - [.plan/20261201-01.md](.plan/20261201-01.md) — P0 上游健壮 / 安全修复移植计划（已完成：A1、A2、B1、B4、B5、A3、A4、A5 共 8 项；A2 默认值用户定为 300 秒）
 - [.plan/20261201-04.md](.plan/20261201-04.md) — Redis 空指针修复 + P2 上游移植计划（已完成：审计路径 RedisHGetObj 与限流外同类分发点；P2 A/B/C/D/R 共 28 项；A11、C5 待用户决策不做）
 - [.plan/20261201-03.md](.plan/20261201-03.md) — P0 补遗 + P1 收尾计划（已完成：A5-a 改回 POST、B3 命名令牌前端管理界面、时序抖动测试修复、RedisEnabled 测试空指针修复）
+- [.plan/20261202-06.md](.plan/20261202-06.md) — Gist 备份文件名改名（已完成：`backup.age` 改为 `new-api-lite`，不加后缀；PATCH 同次删旧文件，恢复先读新名、读不到回退读旧名；description 不派生、本地副本不共用常量；旧名字面量仅剩过渡常量 `LegacyBackupFileName` 一处）
+- [.plan/20261202-07.md](.plan/20261202-07.md) — 速率限制功能完整剥离计划（已完成；Phase 1/2/3 + D1 (a) + Phase 4，5 个提交，本地 HEAD 0935f7a，未推送；推送时 17 个已删文件需另行处理远端删除）

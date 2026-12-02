@@ -59,6 +59,10 @@ func (c *Client) httpClient() *http.Client {
 	return http.DefaultClient
 }
 
+// ErrGistFileNotFound 表示 gist 里没有指定文件；恢复路径用它判断
+// 是否回退读旧名文件，其他错误不触发回退。
+var ErrGistFileNotFound = errors.New("gist 里没有该文件")
+
 // ClientError 是 Gist API 返回的非 2xx 错误；RetryAfter 只在
 // 403/429 且服务端给了 Retry-After 头时才有值。
 type ClientError struct {
@@ -220,15 +224,22 @@ func (c *Client) CreateGist(ctx context.Context, filename, content string) (stri
 }
 
 // UpdateGist 全量覆盖更新 gist 里的单个文件，返回新 commit 的 sha。
-// 未在 files 里提到的文件保持不变（本方案单 gist 单文件，等价于全量替换）。
+// 未在 files 里提到的文件保持不变（本方案单 gist 单文件，等价于全量替换），
+// 只有一个例外：文件名改名过渡期，更新新名文件时同一次 PATCH 里把旧名
+// 文件置 null 删掉，否则一个 gist 里新旧两个文件并存。
 func (c *Client) UpdateGist(ctx context.Context, gistID, filename, content string) (string, error) {
 	if strings.TrimSpace(gistID) == "" {
 		return "", errors.New("更新 gist 需要 gist id")
 	}
+	files := map[string]any{
+		filename: map[string]any{"content": content},
+	}
+	// 过渡：filename 本身就是旧名时不加，避免自删。
+	if filename != LegacyBackupFileName {
+		files[LegacyBackupFileName] = nil
+	}
 	body := map[string]any{
-		"files": map[string]any{
-			filename: map[string]any{"content": content},
-		},
+		"files": files,
 	}
 	resp, err := c.do(ctx, http.MethodPatch, c.baseURL()+"/gists/"+gistID, body)
 	if err != nil {
@@ -260,7 +271,7 @@ func (c *Client) GetGistFile(ctx context.Context, gistID, filename string) (stri
 	}
 	file, ok := result.Files[filename]
 	if !ok {
-		return "", "", fmt.Errorf("gist 里没有文件 %s", filename)
+		return "", "", fmt.Errorf("%w：%s", ErrGistFileNotFound, filename)
 	}
 	if !file.Truncated {
 		return file.Content, result.commitSHA(), nil

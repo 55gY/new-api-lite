@@ -18,32 +18,31 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 // 模型列表主表：原样搬自 web/classic/src/pages/Models/index.jsx。
-// 不硬套 CardTable / CardPro（Models 无分页插槽需求）。
+// 作为 CardPro 的 children 渲染，外层卡片由 CardPro 提供，这里只留 Spin + Table；
+// 分页在组装层经 CardPro paginationArea 挂 createCardProPagination，不用 Table 自带分页。
 
 import React from 'react';
-import { Card, Empty, Spin, Table } from '@douyinfe/semi-ui';
+import { Empty, Spin, Table } from '@douyinfe/semi-ui';
 import { getModelsColumns } from './ModelsColumnDefs';
 
 const ModelsTable = (props) => {
-  const { t, loading, filteredModels, selectedRowKeys, setSelectedRowKeys } = props;
+  const { t, loading, pagedModels, selectedRowKeys, setSelectedRowKeys } = props;
 
   return (
     <Spin spinning={loading}>
-      <Card className='models-table-card !rounded-2xl shadow-sm'>
-        <Table
-          columns={getModelsColumns(props)}
-          dataSource={filteredModels}
-          rowKey='model_name'
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          rowSelection={{
-            selectedRowKeys,
-            onChange: (keys) =>
-              setSelectedRowKeys(Array.isArray(keys) ? keys : []),
-          }}
-          empty={<Empty description={t('暂无模型')} />}
-        />
-      </Card>
+      <Table
+        columns={getModelsColumns(props)}
+        dataSource={pagedModels}
+        rowKey='model_name'
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        rowSelection={{
+          selectedRowKeys,
+          onChange: (keys) =>
+            setSelectedRowKeys(Array.isArray(keys) ? keys : []),
+        }}
+        empty={<Empty description={t('暂无模型')} />}
+      />
     </Spin>
   );
 };

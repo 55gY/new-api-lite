@@ -19,38 +19,46 @@ For commercial licensing, please contact support@quantumnous.com
 
 // 模型列表组装层（仿 components/table/channels/index.jsx）：
 // 调一次 useModelsData()，透传给各子件；挂 3 个浮层；
-// 渲染顺序：Header → Filters/Actions 行 → Table。
+// CardPro type3：actionsArea 批量操作、searchArea 搜索行、
+// paginationArea 复用渠道管理的 createCardProPagination（前端分页）；无 tabsArea。
 
 import React from 'react';
-import { Layout } from '@douyinfe/semi-ui';
+import CardPro from '../../common/ui/CardPro';
 import { useModelsData } from '../../../hooks/models/useModelsData';
-import ModelsHeader from './ModelsHeader';
 import ModelsFilters from './ModelsFilters';
 import ModelsActions from './ModelsActions';
 import ModelsTable from './ModelsTable';
 import ModelEditSideSheet from './modals/ModelEditSideSheet';
 import ModelTestModal from './modals/ModelTestModal';
 import BatchMappingModal from './modals/BatchMappingModal';
-
-const { Content } = Layout;
+import { createCardProPagination } from '../../../helpers/utils';
 
 const ModelsTablePage = () => {
   const modelsData = useModelsData();
 
   return (
     <>
-      <Layout className='models-layout'>
-        <Content className='models-content p-2 gap-2'>
-          <ModelsHeader {...modelsData} />
+      <CardPro
+        type='type3'
+        actionsArea={<ModelsActions {...modelsData} />}
+        searchArea={
           <div className='flex flex-col md:flex-row items-stretch md:items-center gap-2'>
-            <ModelsFilters
-              {...modelsData}
-              actionsSlot={<ModelsActions {...modelsData} />}
-            />
+            <ModelsFilters {...modelsData} />
           </div>
-          <ModelsTable {...modelsData} />
-        </Content>
-      </Layout>
+        }
+        paginationArea={createCardProPagination({
+          currentPage: modelsData.activePage,
+          pageSize: modelsData.pageSize,
+          total: modelsData.totalModels,
+          onPageChange: modelsData.handlePageChange,
+          onPageSizeChange: modelsData.handlePageSizeChange,
+          isMobile: modelsData.isMobile,
+          t: modelsData.t,
+        })}
+        t={modelsData.t}
+      >
+        <ModelsTable {...modelsData} />
+      </CardPro>
 
       <ModelEditSideSheet {...modelsData} />
       <ModelTestModal {...modelsData} />

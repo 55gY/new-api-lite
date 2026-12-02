@@ -24,6 +24,9 @@ For commercial licensing, please contact support@quantumnous.com
 //
 // 返回字段清单（Phase 2 worker 接手用）：
 //   数据：models, loading, modelRows, filteredModels, currentEditingModel
+//   主表分页：activePage, setActivePage, pageSize, setPageSize,
+//     pagedModels（当页切片）, totalModels（筛选后总数）,
+//     handlePageChange, handlePageSizeChange
 //   搜索/筛选：searchValue, setSearchValue, channelFilter, setChannelFilter
 //   行选：selectedRowKeys, setSelectedRowKeys
 //   编辑态：editingModelRecord, setEditingModelRecord, mappingInputs, setMappingInputs,
@@ -54,7 +57,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { API, copy, showError, showInfo, showSuccess } from '../../helpers';
-import { MODEL_TABLE_PAGE_SIZE } from '../../constants';
+import { ITEMS_PER_PAGE, MODEL_TABLE_PAGE_SIZE } from '../../constants';
 import { useIsMobile } from '../common/useIsMobile';
 import {
   appendResponseInfo,
@@ -88,6 +91,10 @@ export const useModelsData = () => {
   const [updatingStatusKeys, setUpdatingStatusKeys] = useState(new Set());
   const [deletingModelKeys, setDeletingModelKeys] = useState(new Set());
   const [channelFilter, setChannelFilter] = useState('');
+  // 主表前端分页（与渠道管理 ITEMS_PER_PAGE 默认值一致；modelTablePage
+  // 只供测试弹窗分页，不复用）。
+  const [activePage, setActivePage] = useState(1);
+  const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
   const [batchMappingModalVisible, setBatchMappingModalVisible] = useState(false);
   const [batchMappingRequestModel, setBatchMappingRequestModel] = useState('');
   const [batchSettingMapping, setBatchSettingMapping] = useState(false);
@@ -109,6 +116,35 @@ export const useModelsData = () => {
       return matchName && matchChannel;
     });
   }, [modelRows, searchValue, channelFilter]);
+
+  // 筛选/搜索变化时页码回 1。
+  useEffect(() => {
+    setActivePage(1);
+  }, [searchValue, channelFilter]);
+
+  // 筛选后总数与当页切片（前端分页，后端仍全量取数）。
+  const totalModels = filteredModels.length;
+  const pagedModels = useMemo(() => {
+    const start = (activePage - 1) * pageSize;
+    return filteredModels.slice(start, start + pageSize);
+  }, [filteredModels, activePage, pageSize]);
+
+  // 数据量缩水导致当前页越界时（删除/筛选后）回到最后一页。
+  useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil(totalModels / pageSize));
+    if (activePage > maxPage) {
+      setActivePage(maxPage);
+    }
+  }, [totalModels, pageSize, activePage]);
+
+  const handlePageChange = (page) => {
+    setActivePage(page);
+  };
+
+  const handlePageSizeChange = (size) => {
+    setPageSize(size);
+    setActivePage(1);
+  };
 
   const currentEditingModel = useMemo(() => {
     if (!editingModelRecord) return null;
@@ -681,6 +717,16 @@ export const useModelsData = () => {
     modelRows,
     filteredModels,
     currentEditingModel,
+
+    // 主表分页
+    activePage,
+    setActivePage,
+    pageSize,
+    setPageSize,
+    pagedModels,
+    totalModels,
+    handlePageChange,
+    handlePageSizeChange,
 
     // 搜索 / 筛选
     searchValue,

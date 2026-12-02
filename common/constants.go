@@ -154,43 +154,6 @@ var (
 	ImageDownloadPermission = RoleGuestUser
 )
 
-// All duration's unit is seconds
-// Shouldn't larger then RateLimitKeyExpirationDuration
-var (
-	GlobalApiRateLimitEnable   bool
-	GlobalApiRateLimitNum      int
-	GlobalApiRateLimitDuration int64
-
-	GlobalWebRateLimitEnable   bool
-	GlobalWebRateLimitNum      int
-	GlobalWebRateLimitDuration int64
-
-	GlobalStaticRateLimitEnable   bool
-	GlobalStaticRateLimitNum      int
-	GlobalStaticRateLimitDuration int64
-
-	CriticalRateLimitEnable   bool
-	CriticalRateLimitNum            = 20
-	CriticalRateLimitDuration int64 = 20 * 60
-
-	UploadRateLimitNum      int
-	UploadRateLimitDuration int64
-
-	DownloadRateLimitNum      int
-	DownloadRateLimitDuration int64
-
-	// Per-user search rate limit (applies after authentication, keyed by user ID)
-	SearchRateLimitEnable         = true
-	SearchRateLimitNum            = 10
-	SearchRateLimitDuration int64 = 60
-
-	// Email verification rate limit. The frontend enforces safe bounds when editing.
-	EmailVerificationMaxRequests       = 2
-	EmailVerificationDuration    int64 = 30
-)
-
-var RateLimitKeyExpirationDuration = 20 * time.Minute
-
 const (
 	UserStatusEnabled  = 1 // don't use 0, 0 is the default value!
 	UserStatusDisabled = 2 // also don't use 0

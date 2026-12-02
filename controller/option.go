@@ -95,18 +95,6 @@ func UpdateOption(c *gin.Context) {
 			"message": "当前版本仅支持 classic 经典前端，不支持主题切换",
 		})
 		return
-	case "GlobalApiRateLimitNum", "GlobalWebRateLimitNum", "CriticalRateLimitNum", "SearchRateLimitNum", "UploadRateLimitNum", "DownloadRateLimitNum", "EmailVerificationMaxRequests":
-		var value int
-		value, err = strconv.Atoi(option.Value.(string))
-		if err != nil || value < 1 || value > 100000000 {
-			err = fmt.Errorf("限制次数必须是 1 到 100000000 之间的整数")
-		}
-	case "GlobalApiRateLimitDuration", "GlobalWebRateLimitDuration", "CriticalRateLimitDuration", "SearchRateLimitDuration", "UploadRateLimitDuration", "DownloadRateLimitDuration", "EmailVerificationDuration":
-		var value int
-		value, err = strconv.Atoi(option.Value.(string))
-		if err != nil || value < 1 || value > 1200 {
-			err = fmt.Errorf("限制周期必须是 1 到 1200 秒之间的整数（受 Redis 限流键过期窗口限制）")
-		}
 	case "StreamCacheQueueLength":
 		var value int
 		value, err = strconv.Atoi(option.Value.(string))
@@ -115,15 +103,6 @@ func UpdateOption(c *gin.Context) {
 		}
 	case "UserUsableGroups":
 		err = setting.CheckUserUsableGroups(option.Value.(string))
-	case "ModelRequestRateLimitGroup":
-		err = setting.CheckModelRequestRateLimitGroup(option.Value.(string))
-		if err != nil {
-			c.JSON(http.StatusOK, gin.H{
-				"success": false,
-				"message": err.Error(),
-			})
-			return
-		}
 	case operation_setting.LogMaxRangeDaysOptionKey:
 		err = operation_setting.ValidateLogMaxRangeDays(option.Value.(string))
 	case "AutomaticDisableStatusCodes":

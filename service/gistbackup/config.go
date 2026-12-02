@@ -21,8 +21,13 @@ const (
 	// PATFileName 是 PAT 文件名（数据库所在目录下，权限 600）。
 	// 本轮只读 PAT 文件；设置 PAT 的接口是 Phase 3 的事。
 	PATFileName = "gist-backup-pat.txt"
-	// BackupFileName 是 gist 里的文件名，去标识化，不写用途与主机名。
-	BackupFileName = "backup.age"
+	// BackupFileName 是 gist 里的文件名（用户 2026-12-02 决定用项目名，
+	// 不加 .age 后缀；文件内容仍是 age 密文）。
+	BackupFileName = "new-api-lite"
+	// LegacyBackupFileName 是改名前的 gist 文件名，只供过渡逻辑使用：
+	// 更新时删旧文件、恢复时回退读取。待用户确认服务器上的 gist 已无
+	// 旧文件后，可删掉本常量及引用它的过渡分支。
+	LegacyBackupFileName = "backup.age"
 )
 
 // PATFilePath 从数据库目录派生 PAT 文件路径（见 databaseDir）。

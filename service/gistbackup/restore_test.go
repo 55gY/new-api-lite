@@ -11,14 +11,14 @@ import (
 	"github.com/55gY/new-api-lite/service/gistbackup"
 )
 
-// gistFileJSON 拼一个 GET /gists/{id} 的响应体，files 里只有 backup.age。
-func gistFileJSON(t *testing.T, content string) string {
+// gistFileJSONAs 拼一个 GET /gists/{id} 的响应体，files 里只有指定文件名的文件。
+func gistFileJSONAs(t *testing.T, filename, content string) string {
 	t.Helper()
 	body, err := common.Marshal(map[string]any{
 		"id": "test-gist-id",
 		"files": map[string]any{
-			"backup.age": map[string]any{
-				"filename":  "backup.age",
+			filename: map[string]any{
+				"filename":  filename,
 				"content":   content,
 				"truncated": false,
 				"size":      len(content),
@@ -30,6 +30,12 @@ func gistFileJSON(t *testing.T, content string) string {
 		t.Fatalf("构造 gist 响应失败：%v", err)
 	}
 	return string(body)
+}
+
+// gistFileJSON 拼一个 GET /gists/{id} 的响应体，files 里只有新名文件。
+func gistFileJSON(t *testing.T, content string) string {
+	t.Helper()
+	return gistFileJSONAs(t, gistbackup.BackupFileName, content)
 }
 
 // withLastContentHash 临时把上次成功备份的内容哈希写进 OptionMap，测完恢复。
@@ -200,7 +206,89 @@ func TestFetchBackupWithClientMissingFile(t *testing.T) {
 	if err == nil {
 		t.Fatal("gist 里没有备份文件时应报错")
 	}
-	if !strings.Contains(err.Error(), "backup.age") {
-		t.Fatalf("报错没提文件名：%v", err)
+	if !strings.Contains(err.Error(), gistbackup.BackupFileName) || !strings.Contains(err.Error(), gistbackup.LegacyBackupFileName) {
+		t.Fatalf("报错没提两个文件名：%v", err)
+	}
+}
+
+// TestFetchBackupWithClientFallsBackToLegacyFile：gist 里只有旧名文件时，
+// 恢复回退读旧名，仍能取回备份。
+func TestFetchBackupWithClientFallsBackToLegacyFile(t *testing.T) {
+	plaintext := `{"format":"new-api-lite.config-backup","version":1,"created_at":"2026-12-02T00:00:00Z","categories":["system"],"options":{"SystemName":"Legacy Name"}}`
+	id := newTestIdentity(t)
+	ciphertext, err := gistbackup.Encrypt([]byte(plaintext), id.Recipient())
+	if err != nil {
+		t.Fatalf("加密测试备份失败：%v", err)
+	}
+	// 第一次 GET：gist 里没有新名文件；第二次 GET：回退读旧名文件。
+	calls := 0
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if calls == 1 {
+			return jsonResponse(200, gistFileJSONAs(t, "other.txt", "x")), nil
+		}
+		return jsonResponse(200, gistFileJSONAs(t, gistbackup.LegacyBackupFileName, ciphertext)), nil
+	})
+	fetched, err := gistbackup.FetchBackupWithClient(context.Background(), newTestClient(t, rt), "test-gist-id", id)
+	if err != nil {
+		t.Fatalf("回退读旧名文件失败：%v", err)
+	}
+	if fetched.Backup.Options["SystemName"] != "Legacy Name" {
+		t.Fatalf("回退取回的备份内容不对：%+v", fetched.Backup)
+	}
+	if calls != 2 {
+		t.Fatalf("回退读取发了 %d 个请求，想要 2 个（先新名、再旧名）", calls)
+	}
+}
+
+// TestFetchBackupWithClientPrefersNewFile：gist 里新旧两个文件都在时，
+// 恢复读新文件，不读旧文件。
+func TestFetchBackupWithClientPrefersNewFile(t *testing.T) {
+	newPlaintext := `{"format":"new-api-lite.config-backup","version":1,"created_at":"2026-12-02T00:00:00Z","categories":["system"],"options":{"SystemName":"New Name"}}`
+	legacyPlaintext := `{"format":"new-api-lite.config-backup","version":1,"created_at":"2026-12-02T00:00:00Z","categories":["system"],"options":{"SystemName":"Legacy Name"}}`
+	id := newTestIdentity(t)
+	newCiphertext, err := gistbackup.Encrypt([]byte(newPlaintext), id.Recipient())
+	if err != nil {
+		t.Fatalf("加密测试备份失败：%v", err)
+	}
+	legacyCiphertext, err := gistbackup.Encrypt([]byte(legacyPlaintext), id.Recipient())
+	if err != nil {
+		t.Fatalf("加密测试备份失败：%v", err)
+	}
+	body, err := common.Marshal(map[string]any{
+		"id": "test-gist-id",
+		"files": map[string]any{
+			gistbackup.BackupFileName: map[string]any{
+				"filename":  gistbackup.BackupFileName,
+				"content":   newCiphertext,
+				"truncated": false,
+				"size":      len(newCiphertext),
+			},
+			gistbackup.LegacyBackupFileName: map[string]any{
+				"filename":  gistbackup.LegacyBackupFileName,
+				"content":   legacyCiphertext,
+				"truncated": false,
+				"size":      len(legacyCiphertext),
+			},
+		},
+		"history": []any{map[string]any{"version": "commit-sha-test"}},
+	})
+	if err != nil {
+		t.Fatalf("构造 gist 响应失败：%v", err)
+	}
+	calls := 0
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return jsonResponse(200, string(body)), nil
+	})
+	fetched, err := gistbackup.FetchBackupWithClient(context.Background(), newTestClient(t, rt), "test-gist-id", id)
+	if err != nil {
+		t.Fatalf("取回备份失败：%v", err)
+	}
+	if fetched.Backup.Options["SystemName"] != "New Name" {
+		t.Fatalf("新旧文件并存时应读新文件，实际取回：%+v", fetched.Backup)
+	}
+	if calls != 1 {
+		t.Fatalf("新文件存在时应只发 1 个请求，实际 %d 个", calls)
 	}
 }
