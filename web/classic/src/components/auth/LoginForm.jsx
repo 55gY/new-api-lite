@@ -60,11 +60,6 @@ const LoginForm = () => {
   const logo = getLogo();
   const systemName = getSystemName();
 
-  const affCode = new URLSearchParams(window.location.search).get('aff');
-  if (affCode) {
-    localStorage.setItem('aff', affCode);
-  }
-
   const status = useMemo(() => {
     if (statusState?.status) return statusState.status;
     const savedStatus = localStorage.getItem('status');
@@ -266,17 +261,6 @@ const LoginForm = () => {
                   </div>
                 </Form>
 
-                <div className='mt-6 text-center text-sm'>
-                  <Text>
-                    {t('没有账户？')}{' '}
-                    <Link
-                      to='/register'
-                      className='text-blue-600 hover:text-blue-800 font-medium'
-                    >
-                      {t('注册')}
-                    </Link>
-                  </Text>
-                </div>
               </div>
             </Card>
           </div>

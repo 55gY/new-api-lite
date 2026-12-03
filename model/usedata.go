@@ -95,13 +95,6 @@ func increaseUsageData(userId int, username string, modelName string, count int,
 	}
 }
 
-func GetUsageDataByUsername(username string, startTime int64, endTime int64) (usageData []*UsageData, err error) {
-	var usageDatas []*UsageData
-	// 从usage_data表中查询数据
-	err = DB.Table("usage_data").Where("username = ? and created_at >= ? and created_at <= ?", username, startTime, endTime).Find(&usageDatas).Error
-	return usageDatas, err
-}
-
 func GetUsageDataByUserId(userId int, startTime int64, endTime int64) (usageData []*UsageData, err error) {
 	var usageDatas []*UsageData
 	// 从usage_data表中查询数据
@@ -109,20 +102,7 @@ func GetUsageDataByUserId(userId int, startTime int64, endTime int64) (usageData
 	return usageDatas, err
 }
 
-func GetUsageDataGroupByUser(startTime int64, endTime int64) (usageData []*UsageData, err error) {
-	var usageDatas []*UsageData
-	err = DB.Table("usage_data").
-		Select("username, created_at, sum(count) as count, sum(token_used) as token_used").
-		Where("created_at >= ? and created_at <= ?", startTime, endTime).
-		Group("username, created_at").
-		Find(&usageDatas).Error
-	return usageDatas, err
-}
-
-func GetAllUsageDates(startTime int64, endTime int64, username string) (usageData []*UsageData, err error) {
-	if username != "" {
-		return GetUsageDataByUsername(username, startTime, endTime)
-	}
+func GetAllUsageDates(startTime int64, endTime int64) (usageData []*UsageData, err error) {
 	var usageDatas []*UsageData
 	// 从usage_data表中查询数据
 	// only select model_name, sum(count) as count, model_name, created_at from usage_data group by model_name, created_at;

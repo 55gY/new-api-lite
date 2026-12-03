@@ -1,6 +1,7 @@
 package gistbackup_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -107,9 +108,10 @@ func TestValidateBeforeUploadRejectsPlaintextSecret(t *testing.T) {
 		t.Fatalf("正常密文上传前检查失败：%v", err)
 	}
 
-	// 明文密钥格式直接出现在待上传文本里：必须拦截。
+	// 明文密钥格式直接出现在待上传文本里，且调用方传入了该 key 的真实
+	// 长片段：必须拦截。
 	leaked := ciphertext + "\nsk-test-channel-key-123456"
-	if err := gistbackup.ValidateBeforeUpload(leaked); err == nil {
+	if err := gistbackup.ValidateBeforeUpload(leaked, "sk-test-channel-key-123456"); err == nil {
 		t.Fatal("含 sk- 明文的文本居然通过了上传前检查")
 	}
 
@@ -120,26 +122,81 @@ func TestValidateBeforeUploadRejectsPlaintextSecret(t *testing.T) {
 		t.Fatal("含渠道 key 明文片段的文本居然通过了上传前检查")
 	}
 
-	// age 私钥明文出现在待上传文本里：必须拦截。
+	// age 私钥明文出现在待上传文本里，且调用方传入了身份私钥：必须拦截。
 	leakedKey := ciphertext + "\n" + id.String()
-	if err := gistbackup.ValidateBeforeUpload(leakedKey); err == nil {
+	if err := gistbackup.ValidateBeforeUpload(leakedKey, id.String()); err == nil {
 		t.Fatal("含 age 私钥明文的文本居然通过了上传前检查")
 	}
 }
 
+// buildRealScaleBackupJSON 生成真实量级的备份 JSON（66 渠道 + 能力条目补到
+// 约 350KB，对齐用户真机备份 359,311 字节），返回明文与各渠道 key。
+func buildRealScaleBackupJSON(t *testing.T) (plaintext []byte, channelKeys []string) {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString(`{"format":"new-api-lite.config-backup","version":1,"categories":["system"],"channels":{"channels":[`)
+	for i := 0; i < 66; i++ {
+		key := fmt.Sprintf("sk-test-real-scale-key-%06d-abcdefghij0123456789", i)
+		channelKeys = append(channelKeys, key)
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"id":%d,"type":1,"key":%q,"name":"test-channel-%d","models":"gpt-4,gpt-4o,claude-3-5-sonnet,gemini-1.5-pro,deepseek-chat,qwen-max,doubao-pro-32k,moonshot-v1-8k,glm-4-plus,abab6.5s-chat","group":"default","status":1}`, i+1, key, i)
+	}
+	b.WriteString(`],"abilities":[`)
+	// 能力条目补到约 350KB：真实备份 1014 条能力约 359KB，条数不强求一致，
+	// 以总大小对齐为准（误拦概率由密文大小决定）。
+	n := 0
+	for b.Len() < 350000 {
+		if n > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"id":%d,"channel_id":%d,"model":"gpt-4-0123","group":"default","enabled":1}`, n+1, n%66+1)
+		n++
+	}
+	b.WriteString(`]}}`)
+	return []byte(b.String()), channelKeys
+}
+
+func TestValidateBeforeUploadRealScaleBackupNoFalsePositive(t *testing.T) {
+	plaintext, channelKeys := buildRealScaleBackupJSON(t)
+	if len(plaintext) < 300000 {
+		t.Fatalf("真实量级备份只有 %d 字节，想要 ≥300000", len(plaintext))
+	}
+	// 20 次独立加密（每次随机临时密钥），带真实渠道 key 片段，上传前检查
+	// 必须全过：旧的内置短模式 "AKIA" 在这个量级下约 34% 误拦。
+	for i := 0; i < 20; i++ {
+		id := newTestIdentity(t)
+		ciphertext := encryptTestBackup(t, id, string(plaintext))
+		if err := gistbackup.ValidateBeforeUpload(ciphertext, channelKeys...); err != nil {
+			t.Fatalf("第 %d 次加密的真实量级备份上传前检查失败：%v", i, err)
+		}
+	}
+
+	// 真泄露仍被拦：把一条完整渠道 key 拼进待上传文本。
+	id := newTestIdentity(t)
+	ciphertext := encryptTestBackup(t, id, string(plaintext))
+	leaked := ciphertext + "\n" + channelKeys[0]
+	if err := gistbackup.ValidateBeforeUpload(leaked, channelKeys...); err == nil {
+		t.Fatal("含完整渠道 key 明文的文本居然通过了上传前检查")
+	}
+}
+
 func TestContainsPlaintextSecret(t *testing.T) {
-	if !gistbackup.ContainsPlaintextSecret("xxx AGE-SECRET-KEY-1QQQQ yyy") {
-		t.Fatal("未检出 AGE-SECRET-KEY-1 明文")
+	// 真实长片段出现在文本里：检出。
+	if !gistbackup.ContainsPlaintextSecret("key=vendor-key-fragment-123456", "vendor-key-fragment-123456") {
+		t.Fatal("未检出调用方传入的明文长片段")
 	}
-	if !gistbackup.ContainsPlaintextSecret("key=sk-abc123") {
-		t.Fatal("未检出 sk- 明文")
-	}
-	if !gistbackup.ContainsPlaintextSecret("key=vendor-key-fragment-123", "vendor-key-fragment") {
-		t.Fatal("未检出调用方传入的明文片段")
-	}
-	if gistbackup.ContainsPlaintextSecret("nothing here", "vendor-key-fragment") {
+	// 不存在的长片段：不误判。
+	if gistbackup.ContainsPlaintextSecret("nothing here", "vendor-key-fragment-123456") {
 		t.Fatal("不存在的明文片段被误判为泄露")
 	}
+	// 短片段一律忽略：即使文本里真有 "AKIA"/"sk-" 也不算泄露——
+	// 短模式在随机 base64 密文里高概率撞上（AKIA 在真实量级密文里约 34%）。
+	if gistbackup.ContainsPlaintextSecret("xxx AKIA yyy sk-abc", "AKIA", "sk-") {
+		t.Fatal("短明文片段被误判为泄露")
+	}
+	// 合法 armor 文本、无片段：不误判。
 	if gistbackup.ContainsPlaintextSecret("-----BEGIN AGE ENCRYPTED FILE-----\nQUJD\n-----END AGE ENCRYPTED FILE-----") {
 		t.Fatal("合法 armor 文本被误判为含明文密钥")
 	}

@@ -152,10 +152,6 @@ export const useLogsData = () => {
   // Compact mode
   const [compactMode, setCompactMode] = useTableCompactMode('logs');
 
-  // User info modal state
-  const [showUserInfo, setShowUserInfoModal] = useState(false);
-  const [userInfoData, setUserInfoData] = useState(null);
-
   // Channel affinity usage cache stats modal state (admin only)
   const [
     showChannelAffinityUsageCacheModal,
@@ -298,21 +294,6 @@ export const useLogsData = () => {
     }
     setShowStat(true);
     setLoadingStat(false);
-  };
-
-  // User info function
-  const showUserInfoFunc = async (userId) => {
-    if (!isAdminUser) {
-      return;
-    }
-    const res = await API.get(`/api/user/${userId}`);
-    const { success, message, data } = res.data;
-    if (success) {
-      setUserInfoData(data);
-      setShowUserInfoModal(true);
-    } else {
-      showError(message);
-    }
   };
 
   const openChannelAffinityUsageCacheModal = (affinity) => {
@@ -767,12 +748,6 @@ export const useLogsData = () => {
     // Compact mode
     compactMode,
     setCompactMode,
-
-    // User info modal
-    showUserInfo,
-    setShowUserInfoModal,
-    userInfoData,
-    showUserInfoFunc,
 
     // Channel affinity usage cache stats modal
     showChannelAffinityUsageCacheModal,

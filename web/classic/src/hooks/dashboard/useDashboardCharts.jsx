@@ -32,13 +32,7 @@ import {
   updateChartSpec,
   updateMapValue,
   initializeMaps,
-  processUserData,
 } from '../../helpers/dashboard';
-
-const USER_COLORS = [
-  '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6',
-  '#ec4899', '#06b6d4', '#f97316', '#6366f1', '#14b8a6',
-];
 
 export const useDashboardCharts = (
   dataExportDefaultTime,
@@ -283,103 +277,6 @@ export const useDashboardCharts = (
     },
   });
 
-  // ========== Admin: 用户消耗排行 ==========
-  const [spec_user_rank, setSpecUserRank] = useState({
-    type: 'bar',
-    data: [{ id: 'userRankData', values: [] }],
-    xField: 'rawTokenUsage',
-    yField: 'User',
-    seriesField: 'User',
-    direction: 'horizontal',
-    legends: { visible: false },
-    title: {
-      visible: true,
-      text: t('用户 Token 消耗排行'),
-      subtext: '',
-    },
-    bar: {
-      state: { hover: { stroke: '#000', lineWidth: 1 } },
-    },
-    label: {
-      visible: true,
-      position: 'outside',
-      formatMethod: (value, datum) => renderNumber(datum['rawTokenUsage'] || 0),
-    },
-    axes: [{
-      orient: 'left',
-      type: 'band',
-      label: { visible: true },
-    }, {
-      orient: 'bottom',
-      type: 'linear',
-      visible: false,
-    }],
-    tooltip: {
-      mark: {
-        content: [{
-          key: (datum) => datum['User'],
-          value: (datum) => renderNumber(datum['rawTokenUsage'] || 0),
-        }],
-      },
-    },
-    color: { type: 'ordinal', range: USER_COLORS },
-  });
-
-  // ========== Admin: 用户消耗趋势 ==========
-  const [spec_user_trend, setSpecUserTrend] = useState({
-    type: 'area',
-    data: [{ id: 'userTrendData', values: [] }],
-    xField: 'Time',
-    yField: 'rawTokenUsage',
-    seriesField: 'User',
-    stack: false,
-    legends: { visible: true, selectMode: 'single' },
-    title: {
-      visible: true,
-      text: t('用户 Token 消耗趋势'),
-      subtext: '',
-    },
-    axes: [{
-      orient: 'left',
-      label: {
-        formatMethod: (value) => renderNumber(value),
-      },
-    }],
-    area: { style: { fillOpacity: 0.15 } },
-    line: { style: { lineWidth: 2 } },
-    point: { visible: false },
-    tooltip: {
-      mark: {
-        content: [{
-          key: (datum) => datum['User'],
-          value: (datum) => renderNumber(datum['rawTokenUsage'] || 0),
-        }],
-      },
-      dimension: {
-        content: [{
-          key: (datum) => datum['User'],
-          value: (datum) => datum['rawTokenUsage'] || 0,
-        }],
-        updateContent: (array) => {
-          array.sort((a, b) => b.value - a.value);
-          let sum = 0;
-          for (let i = 0; i < array.length; i++) {
-            let value = parseFloat(array[i].value);
-            if (isNaN(value)) value = 0;
-            sum += value;
-            array[i].value = renderNumber(value);
-          }
-          array.unshift({
-            key: t('总计'),
-            value: renderNumber(sum),
-          });
-          return array;
-        },
-      },
-    },
-    color: { type: 'ordinal', range: USER_COLORS },
-  });
-
   // ========== 数据处理函数 ==========
   const generateModelColors = useCallback((uniqueModels, modelColors) => {
     const newModelColors = {};
@@ -552,51 +449,6 @@ export const useDashboardCharts = (
     ],
   );
 
-  // ========== 用户维度图表数据处理 ==========
-  const updateUserChartData = useCallback(
-    (data) => {
-      const { rankingData, trendData: userTrend } = processUserData(
-        data,
-        dataExportDefaultTime,
-        10,
-      );
-
-      const userRankValues = rankingData.map((item) => ({
-        User: item.User,
-        rawTokenUsage: item.TokenUsage,
-        TokenUsage: item.TokenUsage,
-      })).sort((a, b) => b.rawTokenUsage - a.rawTokenUsage);
-
-      const totalUserTokens = rankingData.reduce((sum, item) => sum + item.TokenUsage, 0);
-
-      setSpecUserRank((prev) => ({
-        ...prev,
-        data: [{ id: 'userRankData', values: userRankValues }],
-        title: {
-          ...prev.title,
-          subtext: `${t('总计')}：${renderNumber(totalUserTokens)}`,
-        },
-      }));
-
-      const userTrendValues = userTrend.map((item) => ({
-        Time: item.Time,
-        User: item.User,
-        rawTokenUsage: item.TokenUsage,
-        Usage: item.TokenUsage || 0,
-      }));
-
-      setSpecUserTrend((prev) => ({
-        ...prev,
-        data: [{ id: 'userTrendData', values: userTrendValues }],
-        title: {
-          ...prev.title,
-          subtext: `${t('总计')}：${renderNumber(totalUserTokens)}`,
-        },
-      }));
-    },
-    [dataExportDefaultTime, t],
-  );
-
   // ========== 初始化图表主题 ==========
   useEffect(() => {
     initVChartSemiTheme({
@@ -609,10 +461,7 @@ export const useDashboardCharts = (
     spec_line,
     spec_model_line,
     spec_rank_bar,
-    spec_user_rank,
-    spec_user_trend,
     updateChartData,
-    updateUserChartData,
     generateModelColors,
   };
 };

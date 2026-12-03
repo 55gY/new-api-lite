@@ -13,23 +13,7 @@ import (
 func GetAllUsageDates(c *gin.Context) {
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
-	username := c.Query("username")
-	dates, err := model.GetAllUsageDates(startTimestamp, endTimestamp, username)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    dates,
-	})
-}
-
-func GetUsageDatesByUser(c *gin.Context) {
-	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
-	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
-	dates, err := model.GetUsageDataGroupByUser(startTimestamp, endTimestamp)
+	dates, err := model.GetAllUsageDates(startTimestamp, endTimestamp)
 	if err != nil {
 		common.ApiError(c, err)
 		return

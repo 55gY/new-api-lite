@@ -26,6 +26,7 @@ const ModelsActions = ({
   t,
   selectedRowKeys,
   batchTestSelectedModels,
+  batchTestAllModels,
   openBatchMappingModal,
   openBatchDeleteConfirm,
   batchSettingMapping,
@@ -41,6 +42,9 @@ const ModelsActions = ({
           <Dropdown.Item onClick={batchTestSelectedModels} disabled={selectedRowKeys.length === 0}>
             {t('测试所选模型')}
           </Dropdown.Item>
+          <Dropdown.Item onClick={batchTestAllModels}>
+            {t('测试全部模型')}
+          </Dropdown.Item>
           <Dropdown.Item onClick={openBatchMappingModal} disabled={selectedRowKeys.length === 0 || batchSettingMapping}>
             {t('批量设置模型映射')}
           </Dropdown.Item>
@@ -50,7 +54,7 @@ const ModelsActions = ({
         </Dropdown.Menu>
       }
     >
-      <Button disabled={selectedRowKeys.length === 0} loading={isBatchTesting || batchDeleting}>
+      <Button disabled={isBatchTesting || batchDeleting} loading={isBatchTesting || batchDeleting}>
         {t('批量操作')}
       </Button>
     </Dropdown>

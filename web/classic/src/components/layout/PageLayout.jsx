@@ -55,7 +55,6 @@ const PageLayout = () => {
     '/console/models',
     '/console/log',
     '/console/audit',
-    '/console/user',
     '/console/token',
   ];
 

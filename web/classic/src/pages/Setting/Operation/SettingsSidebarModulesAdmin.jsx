@@ -231,7 +231,6 @@ export default function SettingsSidebarModulesAdmin(props) {
       modules: [
         { key: 'channel', title: t('渠道管理'), description: t('API渠道配置') },
         { key: 'models', title: t('模型列表'), description: t('查看所有可用的AI模型') },
-        { key: 'user', title: t('用户管理'), description: t('用户账户管理') },
         { key: 'audit', title: t('审计日志'), description: t('操作与安全审计记录') },
         {
           key: 'setting',

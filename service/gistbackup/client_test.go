@@ -328,3 +328,31 @@ func TestClientTransportErrorIsRetryable(t *testing.T) {
 		t.Fatal("网络传输错误应判定为可重试")
 	}
 }
+
+func TestClientErrorNotFound(t *testing.T) {
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return jsonResponse(404, `{"message":"Not Found"}`), nil
+	})
+	_, err := newTestClient(t, rt).UpdateGist(context.Background(), "dead-gist", "new-api-lite", "ciphertext")
+	if err == nil {
+		t.Fatal("404 居然没报错")
+	}
+	if !errors.Is(err, gistbackup.ErrGistNotFound) || !gistbackup.IsNotFound(err) {
+		t.Fatalf("404 错误 %v 未被识别为 gist 不存在", err)
+	}
+	if gistbackup.IsRetryable(err) {
+		t.Fatal("404 不应重试")
+	}
+
+	// 401 不是 gist 不存在。
+	rt401 := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return jsonResponse(401, `{"message":"Bad credentials"}`), nil
+	})
+	_, err = newTestClient(t, rt401).UpdateGist(context.Background(), "g123", "new-api-lite", "ciphertext")
+	if err == nil {
+		t.Fatal("401 居然没报错")
+	}
+	if errors.Is(err, gistbackup.ErrGistNotFound) {
+		t.Fatalf("401 错误 %v 被误判为 gist 不存在", err)
+	}
+}

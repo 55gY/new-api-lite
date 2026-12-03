@@ -336,29 +336,3 @@ func (t *TwoFA) ValidateBackupCodeAndUpdateUsage(code string) (bool, error) {
 
 	return true, nil
 }
-
-// GetTwoFAStats 获取2FA统计信息（管理员使用）
-func GetTwoFAStats() (map[string]interface{}, error) {
-	var totalUsers, enabledUsers int64
-
-	// 总用户数
-	if err := DB.Model(&User{}).Count(&totalUsers).Error; err != nil {
-		return nil, err
-	}
-
-	// 启用2FA的用户数
-	if err := DB.Model(&TwoFA{}).Where("is_enabled = true").Count(&enabledUsers).Error; err != nil {
-		return nil, err
-	}
-
-	enabledRate := float64(0)
-	if totalUsers > 0 {
-		enabledRate = float64(enabledUsers) / float64(totalUsers) * 100
-	}
-
-	return map[string]interface{}{
-		"total_users":   totalUsers,
-		"enabled_users": enabledUsers,
-		"enabled_rate":  fmt.Sprintf("%.1f%%", enabledRate),
-	}, nil
-}

@@ -417,7 +417,6 @@ export const getLogsColumns = ({
   t,
   COLUMN_KEYS,
   copyText,
-  showUserInfoFunc,
   openChannelAffinityUsageCacheModal,
   isAdminUser,
 }) => {
@@ -532,10 +531,6 @@ export const getLogsColumns = ({
               size='extra-small'
               color={stringToColor(text)}
               style={{ marginRight: 4 }}
-              onClick={(event) => {
-                event.stopPropagation();
-                showUserInfoFunc(record.user_id);
-              }}
             >
               {typeof text === 'string' && text.slice(0, 1)}
             </Avatar>

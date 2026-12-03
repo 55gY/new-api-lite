@@ -133,18 +133,11 @@ const UserArea = ({
       '!bg-semi-color-fill-0 dark:!bg-semi-color-fill-1 hover:!bg-semi-color-fill-1 dark:hover:!bg-gray-700 transition-colors';
     let loginButtonClasses = `${commonSizingAndLayoutClass} ${loginButtonSpecificStyling}`;
 
-    let registerButtonClasses = `${commonSizingAndLayoutClass}`;
 
     const loginButtonTextSpanClass =
       '!text-xs !text-semi-color-text-1 dark:!text-gray-300 !p-1.5';
-    const registerButtonTextSpanClass = '!text-xs !text-white !p-1.5';
 
-    if (isMobile) {
-      loginButtonClasses += ' !rounded-full';
-    } else {
-      loginButtonClasses += ' !rounded-l-full !rounded-r-none';
-    }
-    registerButtonClasses += ' !rounded-r-full !rounded-l-none';
+    loginButtonClasses += ' !rounded-full';
 
     return (
       <div className='flex items-center'>
@@ -157,17 +150,6 @@ const UserArea = ({
             <span className={loginButtonTextSpanClass}>{t('登录')}</span>
           </Button>
         </Link>
-        <div className='hidden md:block'>
-          <Link to='/register' className='flex -ml-px'>
-            <Button
-              theme='solid'
-              type='primary'
-              className={registerButtonClasses}
-            >
-              <span className={registerButtonTextSpanClass}>{t('注册')}</span>
-            </Button>
-          </Link>
-        </div>
       </div>
     );
   }

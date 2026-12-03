@@ -47,7 +47,7 @@ For commercial licensing, please contact support@quantumnous.com
 //     confirmDeleteSingleModel, openBatchMappingModal,
 //     setRequestModelForAllChannelsForBatch, openBatchDeleteConfirm,
 //     testItem, batchTestItems, closeTestModal, batchTestRecord,
-//     batchTestSelectedModels, openTestOptions, openEditModel
+//     batchTestSelectedModels, batchTestAllModels, openTestOptions, openEditModel
 //   其他：t, isMobile
 //
 // 纯函数（getModelStatusText/Color、getModelTestStatusText/Color、MODEL_STATUS 等）
@@ -68,6 +68,11 @@ import {
   normalizeModelDetail,
   parseModelMapping,
 } from './modelUtils';
+
+// 批量测试分块并发数：测试接口每次真实调上游，并发太高会撞上游限流 /
+// 拖垮服务端；5 与渠道批量测试（useChannelsData.jsx 的 concurrencyLimit）
+// 一致，是兼顾速度与安全的起点；调参只改这一处。
+const BATCH_TEST_CONCURRENCY = 5;
 
 export const useModelsData = () => {
   const { t } = useTranslation();
@@ -647,9 +652,22 @@ export const useModelsData = () => {
     }
     batchTestingRef.current = true;
     setIsBatchTesting(true);
-    for (const item of items) {
+    // 分块并发：按 BATCH_TEST_CONCURRENCY 切分，批内 Promise.allSettled；
+    // testItem 本身 try/catch 且随完成实时写 modelTestResults，单项失败
+    // 不中断其他项；testItem 的 finally 里仍有 fetchModels()（幂等读刷新，
+    // 并发下重叠调用无害，保持原样）。
+    for (let i = 0; i < items.length; i += BATCH_TEST_CONCURRENCY) {
+      // 每批开始前检查停止标志：置 false 后不再领新任务，在途的跑完即停。
       if (!batchTestingRef.current) break;
-      await testItem(item, selectedEndpointType, isStreamTest);
+      const batch = items.slice(i, i + BATCH_TEST_CONCURRENCY);
+      await Promise.allSettled(
+        batch.map((item) => testItem(item, selectedEndpointType, isStreamTest)),
+      );
+      if (!batchTestingRef.current) break;
+      // 批间短暂延迟，避免突发请求压垮上游/服务端（与渠道批量测试一致）。
+      if (i + BATCH_TEST_CONCURRENCY < items.length) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
     batchTestingRef.current = false;
     setIsBatchTesting(false);
@@ -670,6 +688,22 @@ export const useModelsData = () => {
     await batchTestItems(items);
   };
 
+  // 批量测试公共路径：models 在调用时已快照（所选版取 filteredModels 与
+  // selectedRowKeys 的交集，全部版取 filteredModels），此处立即展成 items
+  // 并闭包进 Modal.confirm 的 onOk；此后搜索/筛选变化不干扰进行中的测试。
+  const batchTestModels = (models, titleKey, contentKey) => {
+    const items = models.flatMap((model) => getTestItems(model));
+    if (items.length === 0) {
+      showError(t('当前模型暂无可测试渠道'));
+      return;
+    }
+    Modal.confirm({
+      title: t(titleKey),
+      content: t(contentKey).replace('${count}', models.length),
+      onOk: () => batchTestItems(items),
+    });
+  };
+
   const batchTestSelectedModels = () => {
     if (selectedRowKeys.length === 0) {
       showError(t('请先选择模型！'));
@@ -679,19 +713,17 @@ export const useModelsData = () => {
     const selectedModels = filteredModels.filter((model) =>
       selectedKeySet.has(model.model_name),
     );
-    const items = selectedModels.flatMap((model) => getTestItems(model));
-    if (items.length === 0) {
-      showError(t('当前模型暂无可测试渠道'));
-      return;
-    }
-    Modal.confirm({
-      title: t('测试所选模型'),
-      content: t('确定要测试选中的 ${count} 个模型吗？').replace(
-        '${count}',
-        selectedModels.length,
-      ),
-      onOk: () => batchTestItems(items),
-    });
+    batchTestModels(selectedModels, '测试所选模型', '确定要测试选中的 ${count} 个模型吗？');
+  };
+
+  // 测当前筛选后的全部模型（filteredModels，即表格里看得见的那些，
+  // 含搜索/筛选条件）；不要求先选中行。
+  const batchTestAllModels = () => {
+    batchTestModels(
+      filteredModels,
+      '测试全部模型',
+      '确定要测试当前筛选结果中的 ${count} 个模型吗？',
+    );
   };
 
   const openTestOptions = (record) => {
@@ -808,6 +840,7 @@ export const useModelsData = () => {
     closeTestModal,
     batchTestRecord,
     batchTestSelectedModels,
+    batchTestAllModels,
     openTestOptions,
     openEditModel,
 

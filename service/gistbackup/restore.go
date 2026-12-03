@@ -51,6 +51,11 @@ func FetchBackup(ctx context.Context) (*FetchedBackup, error) {
 func FetchBackupWithClient(ctx context.Context, client *Client, gistID string, identity age.Identity) (*FetchedBackup, error) {
 	ciphertext, commitSHA, err := client.GetGistFile(ctx, gistID, BackupFileName)
 	if err != nil {
+		// 绑定的 gist 已在 GitHub 删除：给人能看懂的结论，不触发旧名回退
+		//（同一已删 gist id 上旧名文件同样不存在）。
+		if IsNotFound(err) {
+			return nil, fmt.Errorf("绑定的 gist 已在 GitHub 删除，需在设置页手动备份一次重建新 gist：%w", ErrGistNotFound)
+		}
 		// 过渡：新名文件缺失时回退读旧名文件（改名前建的 gist 只有旧名）；
 		// 其他错误（网络、限流等）不回退，直接返回。
 		if !errors.Is(err, ErrGistFileNotFound) {
@@ -58,6 +63,9 @@ func FetchBackupWithClient(ctx context.Context, client *Client, gistID string, i
 		}
 		ciphertext, commitSHA, err = client.GetGistFile(ctx, gistID, LegacyBackupFileName)
 		if err != nil {
+			if IsNotFound(err) {
+				return nil, fmt.Errorf("绑定的 gist 已在 GitHub 删除，需在设置页手动备份一次重建新 gist：%w", ErrGistNotFound)
+			}
 			if errors.Is(err, ErrGistFileNotFound) {
 				return nil, fmt.Errorf("gist 里没有备份文件（已找 %s 与 %s）", BackupFileName, LegacyBackupFileName)
 			}

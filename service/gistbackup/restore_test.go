@@ -2,6 +2,7 @@ package gistbackup_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -290,5 +291,29 @@ func TestFetchBackupWithClientPrefersNewFile(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatalf("新文件存在时应只发 1 个请求，实际 %d 个", calls)
+	}
+}
+
+// TestFetchBackupWithClientGistDeleted：绑定的 gist 已在 GitHub 删除时，
+// 恢复应报人能看懂的结论（需手动备份重建），而不是裸 404，且不回退读旧名。
+func TestFetchBackupWithClientGistDeleted(t *testing.T) {
+	calls := 0
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return jsonResponse(404, `{"message":"Not Found"}`), nil
+	})
+	id := newTestIdentity(t)
+	_, err := gistbackup.FetchBackupWithClient(context.Background(), newTestClient(t, rt), "dead-gist-id", id)
+	if err == nil {
+		t.Fatal("已删 gist 恢复时应报错")
+	}
+	if !strings.Contains(err.Error(), "已在 GitHub 删除") || !strings.Contains(err.Error(), "手动备份") {
+		t.Fatalf("报错没给可读结论：%v", err)
+	}
+	if !errors.Is(err, gistbackup.ErrGistNotFound) {
+		t.Fatalf("报错 %v 未保留 gist 不存在判定", err)
+	}
+	if calls != 1 {
+		t.Fatalf("已删 gist 恢复发了 %d 个请求，想要 1 个（不回退读旧名）", calls)
 	}
 }

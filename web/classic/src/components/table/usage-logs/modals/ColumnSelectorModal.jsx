@@ -31,7 +31,6 @@ const ColumnSelectorModal = ({
   COLUMN_KEYS,
   isAdminUser,
   copyText,
-  showUserInfoFunc,
   t,
 }) => {
   // Get all columns for display in selector
@@ -39,7 +38,6 @@ const ColumnSelectorModal = ({
     t,
     COLUMN_KEYS,
     copyText,
-    showUserInfoFunc,
     isAdminUser,
   });
 

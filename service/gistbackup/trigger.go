@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/55gY/new-api-lite/common"
+	"github.com/55gY/new-api-lite/model"
 )
 
 // 统一触发器（Phase 2）：配置保存成功后由各埋点调 Schedule(reason)，
@@ -296,6 +297,26 @@ func BackupNow(ctx context.Context) error {
 	return defaultScheduler.RunNow(ctx)
 }
 
+// extractBackupSecretFragments 从备份 JSON 里提取真实长密钥片段，供上传前
+// 检查比对：channels[].key（长度 ≥ 16 的才有比对意义，短 key 不参与）。
+// 解析失败时返回 nil——只影响防泄露检查的第二层，格式检查仍在，不阻断备份。
+func extractBackupSecretFragments(backupJSON []byte) []string {
+	var backup model.ConfigurationBackup
+	if err := common.Unmarshal(backupJSON, &backup); err != nil {
+		return nil
+	}
+	if backup.Channels == nil {
+		return nil
+	}
+	var fragments []string
+	for _, ch := range backup.Channels.Channels {
+		if len(ch.Key) >= minSecretFragmentLength {
+			fragments = append(fragments, ch.Key)
+		}
+	}
+	return fragments
+}
+
 // runBackup 执行一次备份全流程，返回（是否可重试、服务端要求的退避时长、错误）。
 // force=true 时跳过启用开关检查（手动备份入口）；其余步骤与自动备份完全一致。
 // 配置缺失（未启用、无密钥、无 PAT、构建失败）不重试；网络/限流/5xx 可重试。
@@ -329,7 +350,12 @@ func runBackup(ctx context.Context, cfg SchedulerConfig, reason string, force bo
 		cfg.LogError(fmt.Sprintf("加密备份失败 reason=%s err=%v", reason, err))
 		return false, 0, err
 	}
-	if err := ValidateBeforeUpload(ciphertext); err != nil {
+	// 上传前检查的第二道：用备份里真实的长密钥片段（渠道 key + 身份私钥）
+	// 比对，短模式会误拦所以不在这里出现；提取失败时只用身份片段，
+	// 格式检查仍在，不阻断备份。
+	fragments := extractBackupSecretFragments(backupJSON)
+	fragments = append(fragments, identity.String())
+	if err := ValidateBeforeUpload(ciphertext, fragments...); err != nil {
 		cfg.LogError(fmt.Sprintf("上传前检查失败 reason=%s err=%v", reason, err))
 		return false, 0, err
 	}
@@ -354,6 +380,16 @@ func runBackup(ctx context.Context, cfg SchedulerConfig, reason string, force bo
 		}
 	} else {
 		commitSHA, err = client.UpdateGist(ctx, gistID, BackupFileName, ciphertext)
+		if err != nil && IsNotFound(err) {
+			// 原 gist 已在 GitHub 删除：丢弃失效 id，重建一个新 gist，
+			// 本次备份照常完成，不用用户手动清 id。
+			cfg.Log(fmt.Sprintf("原 gist 已不存在（可能已在 GitHub 删除），重建新 gist reason=%s old_gist_id=%s", reason, gistID))
+			var newID string
+			newID, commitSHA, err = client.CreateGist(ctx, BackupFileName, ciphertext)
+			if err == nil {
+				gistID = newID
+			}
+		}
 	}
 	if err != nil {
 		cfg.LogError(fmt.Sprintf("推送 gist 失败 reason=%s hash=%s err=%v", reason, hash, err))

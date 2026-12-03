@@ -16,30 +16,32 @@ import (
 
 // fakeGistAPI 记录每一次创建/更新调用，错误行为由 errFunc 决定。
 type fakeGistAPI struct {
-	mu           sync.Mutex
-	creates      int
-	updates      int
-	updateGistID string
-	contents     []string
-	attemptTimes []time.Time
-	errFunc      func(call int) error
+	mu              sync.Mutex
+	creates         int
+	updates         int
+	updateGistID    string
+	createFilenames []string
+	contents        []string
+	attemptTimes    []time.Time
+	errFunc         func(call int) error
 }
 
 func (f *fakeGistAPI) CreateGist(ctx context.Context, filename, content string) (string, string, error) {
-	return f.record("create", "", content)
+	return f.record("create", "", filename, content)
 }
 
 func (f *fakeGistAPI) UpdateGist(ctx context.Context, gistID, filename, content string) (string, error) {
-	_, sha, err := f.record("update", gistID, content)
+	_, sha, err := f.record("update", gistID, filename, content)
 	return sha, err
 }
 
-func (f *fakeGistAPI) record(op, gistID, content string) (string, string, error) {
+func (f *fakeGistAPI) record(op, gistID, filename, content string) (string, string, error) {
 	f.mu.Lock()
 	f.attemptTimes = append(f.attemptTimes, time.Now())
 	call := f.creates + f.updates
 	if op == "create" {
 		f.creates++
+		f.createFilenames = append(f.createFilenames, filename)
 	} else {
 		f.updates++
 		f.updateGistID = gistID
@@ -550,5 +552,42 @@ func TestSchedulerBuildFailureDoesNotRetry(t *testing.T) {
 	}
 	if !strings.Contains(logger.joinedErrors(), "构建配置备份失败") {
 		t.Fatalf("构建失败时没有记错误日志：%q", logger.joinedErrors())
+	}
+}
+
+// TestSchedulerUpdate404RecreatesGist：已绑定的 gist 在 GitHub 上被删了，
+// 更新撞 404 时应丢弃失效 id、重建一个新 gist，本次备份照常完成。
+func TestSchedulerUpdate404RecreatesGist(t *testing.T) {
+	withTestKeyFile(t)
+	api := &fakeGistAPI{errFunc: func(call int) error {
+		if call == 0 {
+			// 第一次更新撞上已删 gist 的 404。
+			return &gistbackup.ClientError{StatusCode: 404, Message: "Not Found"}
+		}
+		return nil
+	}}
+	store := &fakeStateStore{state: gistbackup.BackupState{Enabled: true, GistID: "old-dead-gist"}}
+	logger := &fakeLogger{}
+	s := newTestScheduler(t, api, store, logger, fixedBuilder(`{"format":"x","version":1,"options":{"SystemName":"y"}}`))
+
+	s.Schedule("channel:add")
+	waitFor(t, 2*time.Second, "重建调用", func() bool { return api.calls() == 2 })
+	if api.creates != 1 || api.updates != 1 {
+		t.Fatalf("404 后 create=%d update=%d，想要 1/1", api.creates, api.updates)
+	}
+	if api.updateGistID != "old-dead-gist" {
+		t.Fatalf("更新用的 gist id 为 %q，想要 old-dead-gist", api.updateGistID)
+	}
+	if len(api.createFilenames) != 1 || api.createFilenames[0] != gistbackup.BackupFileName {
+		t.Fatalf("重建用的文件名为 %v，想要 [%s]", api.createFilenames, gistbackup.BackupFileName)
+	}
+	if store.state.GistID != "new-gist-id" {
+		t.Fatalf("重建后状态里的 gist id 为 %q，想要 new-gist-id", store.state.GistID)
+	}
+	if !strings.Contains(logger.joinedInfos(), "重建新 gist") {
+		t.Fatalf("重建日志缺失，infos=%q", logger.joinedInfos())
+	}
+	if len(store.failureRecords) != 0 {
+		t.Fatalf("重建成功不应记失败，failureRecords=%v", store.failureRecords)
 	}
 }

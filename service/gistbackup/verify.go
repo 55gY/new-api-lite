@@ -2,6 +2,7 @@ package gistbackup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -37,6 +38,8 @@ const (
 	VerifyDecryptFailed VerifyStatus = "decrypt_failed"
 	// VerifyFetchFailed 是拉取 gist 失败（网络、限流、服务端错误等）。
 	VerifyFetchFailed VerifyStatus = "fetch_failed"
+	// VerifyGistDeleted 是绑定的 gist 已在 GitHub 删除，需手动备份重建。
+	VerifyGistDeleted VerifyStatus = "gist_deleted"
 )
 
 // VerifyResult 是单次每日校验的结果。
@@ -110,6 +113,11 @@ func VerifyOnce(ctx context.Context, cfg VerifyConfig) VerifyResult {
 func classifyVerifyFetchError(cfg VerifyConfig, err error) VerifyResult {
 	msg := err.Error()
 	switch {
+	case errors.Is(err, ErrGistNotFound):
+		// 绑定的 gist 已在 GitHub 删除：醒目告警一次，不重试；每日校验每天
+		// 提醒一次，直到用户在设置页手动备份重建成功。
+		cfg.LogError("[Gist 备份校验告警] 绑定的 gist 已在 GitHub 删除，需在设置页手动备份一次重建新 gist")
+		return VerifyResult{Status: VerifyGistDeleted, Err: err}
 	case strings.Contains(msg, "PAT") || strings.Contains(msg, "密钥") || strings.Contains(msg, "尚未绑定 gist"):
 		cfg.Log(fmt.Sprintf("每日校验跳过：备份未配齐（%s），请先在设置页完成 PAT 与密钥配置", msg))
 		return VerifyResult{Status: VerifySkipped, Err: err}

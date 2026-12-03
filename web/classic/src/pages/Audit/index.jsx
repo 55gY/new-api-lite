@@ -64,7 +64,6 @@ const Audit = () => {
       let url = `/api/audit?p=${page}&page_size=${size}`;
       if (values.category) url += `&category=${values.category}`;
       if (values.success) url += `&success=${values.success}`;
-      if (values.username) url += `&username=${values.username}`;
       if (values.request_id) url += `&request_id=${values.request_id}`;
       if (startTimestamp) url += `&start_timestamp=${startTimestamp}`;
       if (endTimestamp) url += `&end_timestamp=${endTimestamp}`;
@@ -136,7 +135,6 @@ const Audit = () => {
         initValues={{
           category: '',
           success: '',
-          username: '',
           request_id: '',
           dateRange: [
             timestamp2string(getTodayStartTimestamp()),
@@ -166,7 +164,6 @@ const Audit = () => {
             <Form.Select.Option value='true'>{t('成功')}</Form.Select.Option>
             <Form.Select.Option value='false'>{t('失败')}</Form.Select.Option>
           </Form.Select>
-          <Form.Input field='username' placeholder={t('用户名称')} showClear />
           <Form.Input field='request_id' placeholder='Request ID' showClear />
           <Button type='primary' htmlType='submit'>
             {t('搜索')}

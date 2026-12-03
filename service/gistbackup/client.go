@@ -63,6 +63,24 @@ func (c *Client) httpClient() *http.Client {
 // 是否回退读旧名文件，其他错误不触发回退。
 var ErrGistFileNotFound = errors.New("gist 里没有该文件")
 
+// ErrGistNotFound 表示 gist 不存在（可能已在 GitHub 上被删除）。
+// 用 errors.Is(err, ErrGistNotFound) 判定；404 的 ClientError 匹配它，
+// 同时错误仍保持 *ClientError 类型，IsRetryable(404) 仍为 false。
+var ErrGistNotFound = errors.New("gist 不存在，可能已被删除")
+
+// Is 用于 errors.Is 判定：404 的 ClientError 即 gist 不存在。
+func (e *ClientError) Is(target error) bool {
+	if e == nil {
+		return false
+	}
+	return target == ErrGistNotFound && e.StatusCode == http.StatusNotFound
+}
+
+// IsNotFound 判断一次 gist 调用失败是否为 gist 不存在（HTTP 404）。
+func IsNotFound(err error) bool {
+	return errors.Is(err, ErrGistNotFound)
+}
+
 // ClientError 是 Gist API 返回的非 2xx 错误；RetryAfter 只在
 // 403/429 且服务端给了 Retry-After 头时才有值。
 type ClientError struct {

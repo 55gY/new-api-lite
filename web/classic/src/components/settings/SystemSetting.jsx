@@ -46,8 +46,6 @@ const SystemSetting = () => {
   const { t } = useTranslation();
   let [inputs, setInputs] = useState({
     PasswordLoginEnabled: '',
-    PasswordRegisterEnabled: '',
-    EmailVerificationEnabled: '',
     SMTPServer: '',
     SMTPPort: '',
     SMTPAccount: '',
@@ -60,7 +58,6 @@ const SystemSetting = () => {
     TurnstileCheckEnabled: '',
     TurnstileSiteKey: '',
     TurnstileSecretKey: '',
-    RegisterEnabled: '',
     EmailDomainRestrictionEnabled: '',
     EmailAliasRestrictionEnabled: '',
     SMTPSSLEnabled: '',
@@ -134,9 +131,6 @@ const SystemSetting = () => {
             }
             break;
           case 'PasswordLoginEnabled':
-          case 'PasswordRegisterEnabled':
-          case 'EmailVerificationEnabled':
-          case 'RegisterEnabled':
           case 'TurnstileCheckEnabled':
           case 'EmailDomainRestrictionEnabled':
           case 'EmailAliasRestrictionEnabled':
@@ -697,33 +691,6 @@ const SystemSetting = () => {
                         }
                       >
                         {t('允许通过密码进行登录')}
-                      </Form.Checkbox>
-                      <Form.Checkbox
-                        field='PasswordRegisterEnabled'
-                        noLabel
-                        onChange={(e) =>
-                          handleCheckboxChange('PasswordRegisterEnabled', e)
-                        }
-                      >
-                        {t('允许通过密码进行注册')}
-                      </Form.Checkbox>
-                      <Form.Checkbox
-                        field='EmailVerificationEnabled'
-                        noLabel
-                        onChange={(e) =>
-                          handleCheckboxChange('EmailVerificationEnabled', e)
-                        }
-                      >
-                        {t('通过密码注册时需要进行邮箱验证')}
-                      </Form.Checkbox>
-                      <Form.Checkbox
-                        field='RegisterEnabled'
-                        noLabel
-                        onChange={(e) =>
-                          handleCheckboxChange('RegisterEnabled', e)
-                        }
-                      >
-                        {t('允许新用户注册')}
                       </Form.Checkbox>
                       <Form.Checkbox
                         field='TurnstileCheckEnabled'

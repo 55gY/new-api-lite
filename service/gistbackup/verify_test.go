@@ -2,6 +2,7 @@ package gistbackup_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -150,5 +151,22 @@ func TestVerifyOnceSkippedWhenNoGist(t *testing.T) {
 	}
 	if called {
 		t.Fatal("尚未绑定 gist 时不应拉取 gist")
+	}
+}
+
+// TestVerifyOnceGistDeleted：绑定的 gist 已在 GitHub 删除时，每日校验
+// 应报 gist_deleted，而不是裸 404 的 fetch_failed。
+func TestVerifyOnceGistDeleted(t *testing.T) {
+	fetch := func(ctx context.Context) (*gistbackup.FetchedBackup, error) {
+		return nil, fmt.Errorf("从 gist 拉取备份失败：%w", gistbackup.ErrGistNotFound)
+	}
+	cfg, logs := newVerifyConfig(t, fetch, gistbackup.BackupState{Enabled: true, GistID: "dead-gist-id"})
+	result := gistbackup.VerifyOnce(context.Background(), cfg)
+	if result.Status != gistbackup.VerifyGistDeleted {
+		t.Fatalf("校验状态为 %q，想要 gist_deleted", result.Status)
+	}
+	joined := strings.Join(logs.alarm, "\n")
+	if !strings.Contains(joined, "已在 GitHub 删除") || !strings.Contains(joined, "手动备份") {
+		t.Fatalf("校验告警没给可读结论：%q", joined)
 	}
 }

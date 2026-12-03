@@ -39,7 +39,6 @@ const LogsTable = (logsData) => {
     handlePageChange,
     handlePageSizeChange,
     copyText,
-    showUserInfoFunc,
     openChannelAffinityUsageCacheModal,
     hasExpandableRows,
     isAdminUser,
@@ -53,7 +52,6 @@ const LogsTable = (logsData) => {
       t,
       COLUMN_KEYS,
       copyText,
-      showUserInfoFunc,
       openChannelAffinityUsageCacheModal,
       isAdminUser,
     });
@@ -61,7 +59,6 @@ const LogsTable = (logsData) => {
     t,
     COLUMN_KEYS,
     copyText,
-    showUserInfoFunc,
     openChannelAffinityUsageCacheModal,
     isAdminUser,
   ]);

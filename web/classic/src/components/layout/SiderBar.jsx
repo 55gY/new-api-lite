@@ -36,7 +36,6 @@ const routerMap = {
   channel: '/console/channel',
   models: '/console/models',
   token: '/console/token',
-  user: '/console/user',
   log: '/console/log',
   audit: '/console/audit',
   setting: '/console/setting',
@@ -126,12 +125,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         text: t('模型列表'),
         itemKey: 'models',
         to: '/console/models',
-        className: isAdmin() ? '' : 'tableHiddle',
-      },
-      {
-        text: t('用户管理'),
-        itemKey: 'user',
-        to: '/user',
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {
