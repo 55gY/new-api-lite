@@ -273,6 +273,11 @@ func InitResources() error {
 
 	service.InitTokenEncoders()
 
+	// 接通 relayconvert 的 media 解析器：AdvancedCustom 转换里图片/文件
+	// part 的解析入口（service.GetBase64Data / DecodeBase64FileData）。
+	// 未接线时相关转换在生产恒报 "resolver is not configured"。
+	service.InitMediaResolver()
+
 	// Initialize SQL Database
 	err = model.InitDB()
 	if err != nil {

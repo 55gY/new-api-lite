@@ -16,7 +16,8 @@ import (
 )
 
 // logFilterFromQuery reads the log search shared by the log list and the log
-// export. Username and channel are read only for administrators.
+// export. Channel is read only for administrators; there is no username
+// filter in single-user deployment (rule 11).
 func logFilterFromQuery(c *gin.Context, admin bool) model.LogExportFilter {
 	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
@@ -33,7 +34,6 @@ func logFilterFromQuery(c *gin.Context, admin bool) model.LogExportFilter {
 		ExcludeModelTest:  c.Query("exclude_model_test") == "true",
 	}
 	if admin {
-		filter.Username = c.Query("username")
 		filter.Channel, _ = strconv.Atoi(c.Query("channel"))
 	}
 	return filter
@@ -63,7 +63,6 @@ func GetAllLogs(c *gin.Context) {
 	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
-	username := c.Query("username")
 	tokenName := c.Query("token_name")
 	modelName := c.Query("model_name")
 	channel, _ := strconv.Atoi(c.Query("channel"))
@@ -71,7 +70,7 @@ func GetAllLogs(c *gin.Context) {
 	requestId := c.Query("request_id")
 	upstreamRequestId := c.Query("upstream_request_id")
 	excludeModelTest := c.Query("exclude_model_test") == "true"
-	logs, total, err := model.GetAllLogs(logType, startTimestamp, endTimestamp, modelName, username, tokenName, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), channel, group, requestId, upstreamRequestId, excludeModelTest)
+	logs, total, err := model.GetAllLogs(logType, startTimestamp, endTimestamp, modelName, "", tokenName, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), channel, group, requestId, upstreamRequestId, excludeModelTest)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -110,41 +109,16 @@ func GetUserLogs(c *gin.Context) {
 	common.ApiSuccess(c, pageInfo)
 }
 
-func GetLogByKey(c *gin.Context) {
-	tokenId := c.GetInt("token_id")
-	if tokenId == 0 {
-		c.JSON(200, gin.H{
-			"success": false,
-			"message": "无效的令牌",
-		})
-		return
-	}
-	logs, err := model.GetLogByTokenId(tokenId)
-	if err != nil {
-		c.JSON(200, gin.H{
-			"success": false,
-			"message": err.Error(),
-		})
-		return
-	}
-	c.JSON(200, gin.H{
-		"success": true,
-		"message": "",
-		"data":    logs,
-	})
-}
-
 func GetLogsStat(c *gin.Context) {
 	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
 	tokenName := c.Query("token_name")
-	username := c.Query("username")
 	modelName := c.Query("model_name")
 	channel, _ := strconv.Atoi(c.Query("channel"))
 	group := c.Query("group")
 	excludeModelTest := c.Query("exclude_model_test") == "true"
-	stat, err := model.SumTokenUsage(logType, startTimestamp, endTimestamp, modelName, username, tokenName, channel, group, excludeModelTest)
+	stat, err := model.SumTokenUsage(logType, startTimestamp, endTimestamp, modelName, "", tokenName, channel, group, excludeModelTest)
 	if err != nil {
 		common.ApiError(c, err)
 		return

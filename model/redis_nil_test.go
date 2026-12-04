@@ -51,13 +51,12 @@ func TestGetTokenByKeyNilRedisFallsBackToDB(t *testing.T) {
 
 func TestGetUserCacheNilRedisFallsBackToDB(t *testing.T) {
 	openRedisNilTestDB(t)
-	require.NoError(t, DB.Create(&User{Id: 1, Username: "alice", Group: "default", Status: common.UserStatusEnabled, Email: "alice@example.com"}).Error)
+	require.NoError(t, DB.Create(&User{Id: 1, Username: "alice", Status: common.UserStatusEnabled, Email: "alice@example.com"}).Error)
 
 	cache, err := GetUserCache(1)
 	require.NoError(t, err)
 	require.NotNil(t, cache)
 	require.Equal(t, "alice", cache.Username)
-	require.Equal(t, "default", cache.Group)
 	time.Sleep(200 * time.Millisecond)
 }
 
@@ -73,13 +72,10 @@ func TestGetUserCacheNilRedisDeletedUserStillRecordNotFound(t *testing.T) {
 	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
 
-func TestGetUserGroupAndUsernameNilRedisFallsBackToDB(t *testing.T) {
+func TestGetUsernameByIdNilRedisFallsBackToDB(t *testing.T) {
 	openRedisNilTestDB(t)
-	require.NoError(t, DB.Create(&User{Id: 1, Username: "alice", Group: "vip", Status: common.UserStatusEnabled}).Error)
+	require.NoError(t, DB.Create(&User{Id: 1, Username: "alice", Status: common.UserStatusEnabled}).Error)
 
-	group, err := GetUserGroup(1, false)
-	require.NoError(t, err)
-	require.Equal(t, "vip", group)
 	username, err := GetUsernameById(1, false)
 	require.NoError(t, err)
 	require.Equal(t, "alice", username)
@@ -118,18 +114,4 @@ func TestBatchDeleteTokensNilRedis(t *testing.T) {
 	require.Equal(t, 2, n)
 	// 删后异步清缓存的 gopool 任务同样不得 panic。
 	time.Sleep(200 * time.Millisecond)
-}
-
-func TestHardDeleteUserByIdNilRedis(t *testing.T) {
-	openRedisNilTestDB(t)
-	require.NoError(t, DB.Create(&User{Id: 1, Username: "alice", Role: common.RoleCommonUser, Status: common.UserStatusEnabled}).Error)
-	require.NoError(t, DB.Create(&Token{Key: "sk-alice", UserId: 1, Name: "alice-key"}).Error)
-	require.NoError(t, DB.Create(&TwoFA{UserId: 1, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
-	require.NoError(t, DB.Create(&TwoFABackupCode{UserId: 1, CodeHash: "hash1"}).Error)
-
-	require.NoError(t, HardDeleteUserById(1))
-
-	var count int64
-	require.NoError(t, DB.Unscoped().Model(&User{}).Where("id = ?", 1).Count(&count).Error)
-	require.Zero(t, count)
 }

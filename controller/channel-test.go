@@ -37,6 +37,13 @@ import (
 
 const channelTestCompactModelSuffix = "-openai-compact"
 
+// channelTestGroup 是渠道测试上下文里用的分组：渠道测试没有 token，取不到
+// token 的 group；此前取的是管理员用户的 group，单用户部署下恒为
+// "default"，剥离 User.Group 后直接沿用该值。测试用日志的 group 与渠道
+// 亲和元数据仍按此前取值记录；中继重试的 group 另由 token/request 的
+// group 决定，不经此处。
+const channelTestGroup = "default"
+
 func withChannelTestCompactModelSuffix(model string) string {
 	if strings.HasSuffix(model, channelTestCompactModelSuffix) {
 		return model
@@ -185,8 +192,7 @@ func testChannel(channel *model.Channel, testUserID int, testModel string, endpo
 	c.Request.Header.Set("Content-Type", "application/json")
 	c.Set("channel", channel.Type)
 	c.Set("base_url", channel.GetBaseURL())
-	group, _ := model.GetUserGroup(testUserID, false)
-	c.Set("group", group)
+	c.Set("group", channelTestGroup)
 
 	newAPIError := middleware.SetupContextForSelectedChannel(c, channel, testModel)
 	if newAPIError != nil {

@@ -16,7 +16,6 @@ import (
 // UserBase struct remains the same as it represents the cached data structure
 type UserBase struct {
 	Id       int    `json:"id"`
-	Group    string `json:"group"`
 	Email    string `json:"email"`
 	Status   int    `json:"status"`
 	Username string `json:"username"`
@@ -24,7 +23,6 @@ type UserBase struct {
 }
 
 func (user *UserBase) WriteContext(c *gin.Context) {
-	common.SetContextKey(c, constant.ContextKeyUserGroup, user.Group)
 	common.SetContextKey(c, constant.ContextKeyUserStatus, user.Status)
 	common.SetContextKey(c, constant.ContextKeyUserEmail, user.Email)
 	common.SetContextKey(c, constant.ContextKeyUserName, user.Username)
@@ -105,7 +103,6 @@ func GetUserCache(userId int) (userCache *UserBase, err error) {
 	// Create cache object from user data
 	userCache = &UserBase{
 		Id:       user.Id,
-		Group:    user.Group,
 		Status:   user.Status,
 		Username: user.Username,
 		Setting:  user.Setting,
@@ -129,14 +126,6 @@ func cacheGetUserBase(userId int) (*UserBase, error) {
 }
 
 // Helper functions to read individual cached user fields when needed.
-func getUserGroupCache(userId int) (string, error) {
-	cache, err := GetUserCache(userId)
-	if err != nil {
-		return "", err
-	}
-	return cache.Group, nil
-}
-
 func getUserNameCache(userId int) (string, error) {
 	cache, err := GetUserCache(userId)
 	if err != nil {
@@ -154,13 +143,6 @@ func getUserSettingCache(userId int) (dto.UserSetting, error) {
 }
 
 // New functions for individual field updates
-func updateUserGroupCache(userId int, group string) error {
-	if !common.RedisAvailable() {
-		return nil
-	}
-	return common.RedisHSetField(getUserCacheKey(userId), "Group", group)
-}
-
 func updateUserNameCache(userId int, username string) error {
 	if !common.RedisAvailable() {
 		return nil

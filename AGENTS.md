@@ -4,7 +4,7 @@
 
 本项目（new-api-lite）基于 [new-api-1.0.0-rc.10](https://github.com/QuantumNous/new-api) 进行精简调整。
 
-new-api-lite 是一个使用 Go 构建的 AI API 网关/代理。它通过统一 API 聚合 40 多个上游 AI 提供商（OpenAI、Claude、Gemini、Azure、AWS Bedrock 等），并提供用户管理、速率限制和管理后台。
+new-api-lite 是一个使用 Go 构建的 AI API 网关/代理。它通过统一 API 聚合 40 多个上游 AI 提供商（OpenAI、Claude、Gemini、Azure、AWS Bedrock 等），并提供管理后台。
 
 **与原项目（new-api）的核心区别**：本项目已移除所有付费/计费相关功能，包括但不限于：
 - 用户额度（quota）、token 额度、余额不足、扣费/返还逻辑
@@ -36,9 +36,9 @@ service/       — 业务逻辑（无计费/扣费/额度逻辑，仅保留 toke
 model/         — 数据模型和数据库访问（GORM，仅 SQLite）
 relay/         — AI API 中继/代理，包含提供商适配器
   relay/channel/ — 提供商专用适配器（openai/、claude/、gemini/、aws/ 等，无 audio/video/task adaptor）
-middleware/    — 认证、速率限制、CORS、日志、分发
+middleware/    — 认证、CORS、日志、分发
 setting/       — 配置管理（模型、操作、系统、性能；已移除倍率配置）
-common/        — 共享工具（JSON、加密、Redis、环境变量、速率限制等）
+common/        — 共享工具（JSON、加密、Redis、环境变量等）
 dto/           — 数据传输对象（请求/响应结构体，无 audio/video/task DTO）
 constant/      — 常量（API 类型、渠道类型、上下文键，无 task/audio 常量）
 types/         — 类型定义（中继格式、文件来源、错误，无 audio/video/task 类型）
@@ -46,7 +46,7 @@ i18n/          — 后端国际化（go-i18n，en/zh）
 pkg/           — 内部包（cachex、ionet）
 web/             — 前端主题容器
  web/classic/   — 经典前端（React 18、Vite、Semi Design）
-  web/classic/src/i18n/ — 前端国际化（i18next，zh/en/fr/ru/ja/vi）
+  web/classic/src/i18n/ — 前端国际化（i18next，仅 zh-CN 单语言）
 ```
 
 ## 国际化（i18n）
@@ -56,10 +56,10 @@ web/             — 前端主题容器
 - 语言：en、zh
 
 ### 前端（`web/classic/src/i18n/`）
-- 库：`i18next` + `react-i18next` + `i18next-browser-languagedetector`
-- 语言：en（基础语言）、zh（回退语言）、fr、ru、ja、vi
-- 翻译文件：`web/classic/src/i18n/locales/{lang}.json` — 扁平 JSON，键为中文源字符串
-- 用法：使用 `useTranslation()` hook，在组件中调用 `t('English key')`
+- 库：`i18next` + `react-i18next`（未接 `i18next-browser-languagedetector`）
+- 语言：仅 zh-CN（单语言；`i18n.js` 硬编码 `lng: 'zh-CN'`，`supportedLngs: ['zh-CN']`）
+- 翻译文件：`web/classic/src/i18n/locales/zh-CN.json` — 扁平 JSON，键为中文源字符串
+- 用法：使用 `useTranslation()` hook，在组件中调用 `t('中文源字符串')`
 
 ## 规则
 

@@ -24,7 +24,6 @@ import {
   showError,
   showInfo,
   showSuccess,
-  loadChannelModels,
   toBoolean,
 } from '../../helpers';
 import {
@@ -150,7 +149,6 @@ export const useChannelsData = () => {
       .catch((reason) => {
         showError(reason);
       });
-    loadChannelModels().then();
     fetchGlobalPassThroughEnabled().then();
   }, []);
 

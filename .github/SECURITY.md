@@ -86,8 +86,6 @@ When deploying and using New API, we recommend following these security best pra
 Please ensure the following security-related environment variables and settings are properly configured:
 
 - `SESSION_SECRET` - Use a strong random string
-- `SQL_DSN` - Ensure database connection uses secure configuration
-- `REDIS_CONN_STRING` - If using Redis, ensure secure connection
 
 For detailed configuration instructions, please refer to the project documentation.
 

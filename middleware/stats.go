@@ -27,15 +27,3 @@ func StatsMiddleware() gin.HandlerFunc {
 		c.Next()
 	}
 }
-
-// StatsInfo 统计信息结构
-type StatsInfo struct {
-	ActiveConnections int64 `json:"active_connections"`
-}
-
-// GetStats 获取统计信息
-func GetStats() StatsInfo {
-	return StatsInfo{
-		ActiveConnections: atomic.LoadInt64(&globalStats.activeConnections),
-	}
-}

@@ -4,6 +4,7 @@ import (
 	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/relay/channel"
 	"github.com/55gY/new-api-lite/relay/channel/advancedcustom"
+	"github.com/55gY/new-api-lite/relay/channel/aiproxylibrary"
 	"github.com/55gY/new-api-lite/relay/channel/ali"
 	"github.com/55gY/new-api-lite/relay/channel/aws"
 	"github.com/55gY/new-api-lite/relay/channel/baidu"
@@ -52,6 +53,8 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &gemini.Adaptor{}
 	case constant.APITypeOpenAI:
 		return &openai.Adaptor{}
+	case constant.APITypeAIProxyLibrary:
+		return &aiproxylibrary.Adaptor{}
 	case constant.APITypePaLM:
 		return &palm.Adaptor{}
 	case constant.APITypeTencent:

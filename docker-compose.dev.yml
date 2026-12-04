@@ -13,6 +13,11 @@
 #
 # Reset data:
 #   docker compose -f docker-compose.dev.yml down -v
+#
+# Database & cache:
+#   SQLite only (data file in the dev_data volume); no external
+#   postgres/redis service is needed. REDIS_CONN_STRING is optional:
+#   when unset, the app runs with the in-memory cache only.
 
 services:
   new-api:
@@ -27,46 +32,13 @@ services:
     volumes:
       - dev_data:/data
     environment:
-      - SQL_DSN=postgresql://root:123456@postgres:5432/new-api
-      - REDIS_CONN_STRING=redis://redis
       - TZ=Asia/Shanghai
       - BATCH_UPDATE_ENABLED=true
-    depends_on:
-      redis:
-        condition: service_started
-      postgres:
-        condition: service_healthy
     networks:
       - dev-network
-
-  redis:
-    image: redis:7-alpine
-    container_name: new-api-dev-redis
-    restart: unless-stopped
-    networks:
-      - dev-network
-
-  postgres:
-    image: postgres:15-alpine
-    container_name: new-api-dev-pg
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: root
-      POSTGRES_PASSWORD: 123456
-      POSTGRES_DB: new-api
-    volumes:
-      - dev_pg_data:/var/lib/postgresql/data
-    networks:
-      - dev-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U root -d new-api"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
 
 volumes:
   dev_data:
-  dev_pg_data:
 
 networks:
   dev-network:

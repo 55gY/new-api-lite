@@ -6,6 +6,7 @@ import (
 	"github.com/55gY/new-api-lite/common"
 	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/relay/channel/advancedcustom"
+	"github.com/55gY/new-api-lite/relay/channel/aiproxylibrary"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -28,4 +29,21 @@ func TestGetAdaptorAdvancedCustom(t *testing.T) {
 	require.NotNil(t, ac)
 	assert.Equal(t, "advanced_custom", adaptor.GetChannelName())
 	assert.NotEmpty(t, adaptor.GetModelList())
+}
+
+// 修前对照：渠道类型 21（AIProxyLibrary）到 APIType 的映射一直存在，
+// 但 GetAdaptor 无对应 case、返回 nil，所有 handler 遇 nil 即报
+// invalid api type。本测试在实现前 FAIL，实现后通过。
+
+func TestGetAdaptorAIProxyLibrary(t *testing.T) {
+	apiType, ok := common.ChannelType2APIType(constant.ChannelTypeAIProxyLibrary)
+	require.True(t, ok, "ChannelTypeAIProxyLibrary must map to an API type")
+	assert.Equal(t, constant.APITypeAIProxyLibrary, apiType, "must not fall back to OpenAI")
+
+	adaptor := GetAdaptor(apiType)
+	require.NotNil(t, adaptor)
+	apl, ok := adaptor.(*aiproxylibrary.Adaptor)
+	require.True(t, ok, "got %T", adaptor)
+	require.NotNil(t, apl)
+	assert.Equal(t, "aiproxylibrary", adaptor.GetChannelName())
 }

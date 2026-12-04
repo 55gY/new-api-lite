@@ -74,33 +74,31 @@ func TestUpdateOptionTriggersHook(t *testing.T) {
 	}
 }
 
-func TestUpdateOptionsBulkTriggersHookOnce(t *testing.T) {
+// 批量写入入口 UpdateOptionsBulk 已删除（仅测试引用），不存在等价批量
+// 路径；hook 覆盖改走现存的 UpdateOption：逐 key 各触发一次。
+func TestUpdateOptionTriggersHookPerKey(t *testing.T) {
 	recorder := withHookRecorder(t)
 	withConfigBackupTestDatabase(t, func(db *gorm.DB) {
 		setConfigBackupOptionMap(map[string]string{"SystemName": "", "Footer": ""})
-		require.NoError(t, UpdateOptionsBulk(map[string]string{
-			"SystemName": "Bulk Name",
-			"Footer":     "bulk footer",
-		}))
+		require.NoError(t, UpdateOption("SystemName", "Bulk Name"))
+		require.NoError(t, UpdateOption("Footer", "bulk footer"))
 	})
-	if len(recorder.reasons) != 1 {
-		t.Fatalf("UpdateOptionsBulk 触发了 %d 次，想要 1 次：%v", len(recorder.reasons), recorder.reasons)
+	if len(recorder.reasons) != 2 {
+		t.Fatalf("UpdateOption 触发了 %d 次，想要 2 次（每 key 一次）：%v", len(recorder.reasons), recorder.reasons)
 	}
-	if recorder.reasons[0] != "options:bulk" {
-		t.Fatalf("触发原因为 %q，想要 options:bulk", recorder.reasons[0])
+	if recorder.reasons[0] != "option:SystemName" || recorder.reasons[1] != "option:Footer" {
+		t.Fatalf("触发原因为 %q，想要 [option:SystemName option:Footer]", recorder.reasons)
 	}
 }
 
-func TestUpdateOptionsBulkStateKeysOnlySkipsHook(t *testing.T) {
+func TestUpdateOptionStateKeysSkipHook(t *testing.T) {
 	recorder := withHookRecorder(t)
 	withConfigBackupTestDatabase(t, func(db *gorm.DB) {
 		setConfigBackupOptionMap(map[string]string{})
-		require.NoError(t, UpdateOptionsBulk(map[string]string{
-			GistBackupOptionLastSuccessAt:   "2026-12-02T00:00:00Z",
-			GistBackupOptionLastContentHash: "abc",
-		}))
+		require.NoError(t, UpdateOption(GistBackupOptionLastSuccessAt, "2026-12-02T00:00:00Z"))
+		require.NoError(t, UpdateOption(GistBackupOptionLastContentHash, "abc"))
 	})
 	if len(recorder.reasons) != 0 {
-		t.Fatalf("全是状态 key 的批量写入触发了 %d 次，想要 0 次：%v", len(recorder.reasons), recorder.reasons)
+		t.Fatalf("状态 key 的写入触发了 %d 次，想要 0 次：%v", len(recorder.reasons), recorder.reasons)
 	}
 }

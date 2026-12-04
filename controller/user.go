@@ -12,7 +12,7 @@ import (
 	"github.com/55gY/new-api-lite/dto"
 	"github.com/55gY/new-api-lite/i18n"
 	"github.com/55gY/new-api-lite/model"
-	"github.com/55gY/new-api-lite/service"
+	"github.com/55gY/new-api-lite/setting"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -91,7 +91,6 @@ func setupLogin(user *model.User, c *gin.Context) {
 	session.Set("username", user.Username)
 	session.Set("role", user.Role)
 	session.Set("status", user.Status)
-	session.Set("group", user.Group)
 	err := session.Save()
 	if err != nil {
 		common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
@@ -107,7 +106,6 @@ func setupLogin(user *model.User, c *gin.Context) {
 			"display_name": user.DisplayName,
 			"role":         user.Role,
 			"status":       user.Status,
-			"group":        user.Group,
 		},
 	})
 }
@@ -188,7 +186,6 @@ func GetSelf(c *gin.Context) {
 		"role":            user.Role,
 		"status":          user.Status,
 		"email":           user.Email,
-		"group":           user.Group,
 		"request_count":   user.RequestCount,
 		"setting":         user.Setting,
 		"sidebar_modules": userSetting.SidebarModules, // 正确提取sidebar_modules字段
@@ -234,12 +231,13 @@ func GetUserModels(c *gin.Context) {
 	if err != nil {
 		id = c.GetInt("id")
 	}
-	user, err := model.GetUserCache(id)
-	if err != nil {
+	// 用户仍须存在（不存在时按此前语义返回错误），但模型范围不再取自该
+	// 用户的 group，只取可用组配置。
+	if _, err := model.GetUserCache(id); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	groups := service.GetUserUsableGroups(user.Group)
+	groups := setting.GetUserUsableGroupsCopy()
 	var models []string
 	for group := range groups {
 		for _, g := range model.GetGroupEnabledModels(group) {

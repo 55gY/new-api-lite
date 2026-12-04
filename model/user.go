@@ -29,7 +29,6 @@ type User struct {
 	VerificationCode string         `json:"verification_code" gorm:"-:all"`                         // this field is only for Email verification, don't save it to database!
 	AccessToken      *string        `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // this token is for system management
 	RequestCount     int            `json:"request_count" gorm:"type:int;default:0;"`               // request number
-	Group            string         `json:"group" gorm:"type:varchar(64);default:'default'"`
 	AffCode          string         `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
 	AffCount         int            `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
 	InviterId        int            `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
@@ -43,7 +42,6 @@ type User struct {
 func (user *User) ToBaseUser() *UserBase {
 	cache := &UserBase{
 		Id:       user.Id,
-		Group:    user.Group,
 		Status:   user.Status,
 		Username: user.Username,
 		Setting:  user.Setting,
@@ -98,57 +96,6 @@ func DeleteUserById(id int) (err error) {
 	return user.Delete()
 }
 
-func HardDeleteUserById(id int) error {
-	if id == 0 {
-		return errors.New("id 为空！")
-	}
-	return hardDeleteUserById(id)
-}
-
-// hardDeleteUserById 事务内清理用户全部认证数据（B9）：API 令牌（Token）、
-// 双因素认证（TwoFA）与备用码，
-// 最后删用户行。lite 没有 UserSession/PasskeyCredential/AuthFlow/
-// 外部身份/OAuth 绑定模型，故不清理这些。事务提交后失效用户缓存与
-// 令牌缓存（令牌 key 须在删库前收集，否则查不到）。
-func hardDeleteUserById(id int) error {
-	var tokenKeys []string
-	if common.RedisAvailable() {
-		var tokens []Token
-		if err := DB.Unscoped().Select("id", commonKeyCol).Where("user_id = ?", id).Find(&tokens).Error; err == nil {
-			for _, t := range tokens {
-				if t.Key != "" {
-					tokenKeys = append(tokenKeys, t.Key)
-				}
-			}
-		}
-	}
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Unscoped().Delete(&Token{}, "user_id = ?", id).Error; err != nil {
-			return err
-		}
-		if err := tx.Unscoped().Delete(&TwoFA{}, "user_id = ?", id).Error; err != nil {
-			return err
-		}
-		if err := tx.Unscoped().Delete(&TwoFABackupCode{}, "user_id = ?", id).Error; err != nil {
-			return err
-		}
-		if err := tx.Unscoped().Delete(&User{}, "id = ?", id).Error; err != nil {
-			return err
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	if common.RedisAvailable() {
-		_ = invalidateUserCache(id)
-		for _, key := range tokenKeys {
-			_ = cacheDeleteToken(key)
-		}
-	}
-	return nil
-}
-
 func (user *User) Update(updatePassword bool) error {
 	var err error
 	if updatePassword {
@@ -177,13 +124,6 @@ func (user *User) Delete() error {
 
 	// 清除缓存
 	return invalidateUserCache(user.Id)
-}
-
-func (user *User) HardDelete() error {
-	if user.Id == 0 {
-		return errors.New("id 为空！")
-	}
-	return hardDeleteUserById(user.Id)
 }
 
 // ValidateAndFill check password & user status
@@ -284,33 +224,6 @@ func ValidateAccessToken(token string) (*User, error) {
 		return nil, fmt.Errorf("%w: %v", ErrDatabase, err)
 	}
 	return user, nil
-}
-
-func GetUserGroup(id int, fromDB bool) (group string, err error) {
-	defer func() {
-		// Update Redis cache asynchronously on successful DB read
-		if shouldUpdateRedis(fromDB, err) {
-			gopool.Go(func() {
-				if err := updateUserGroupCache(id, group); err != nil {
-					common.SysLog("failed to update user group cache: " + err.Error())
-				}
-			})
-		}
-	}()
-	if !fromDB && common.RedisAvailable() {
-		group, err := getUserGroupCache(id)
-		if err == nil {
-			return group, nil
-		}
-		// Don't return error - fall through to DB
-	}
-	fromDB = true
-	err = DB.Model(&User{}).Where("id = ?", id).Select(commonGroupCol).Find(&group).Error
-	if err != nil {
-		return "", err
-	}
-
-	return group, nil
 }
 
 // GetUserSetting gets setting from Redis first, falls back to DB if needed

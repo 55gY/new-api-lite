@@ -197,14 +197,3 @@ export const processModelsData = (data, currentModel) => {
   return { modelOptions, selectedModel };
 };
 
-let channelModels = undefined;
-export async function loadChannelModels() {
-  const res = await API.get('/api/models');
-  const { success, data } = res.data;
-  if (!success) {
-    return;
-  }
-  channelModels = data;
-  localStorage.setItem('channel_models', JSON.stringify(data));
-}
-

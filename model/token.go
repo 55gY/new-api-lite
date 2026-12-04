@@ -297,17 +297,12 @@ func (token *Token) Delete() (err error) {
 	return err
 }
 
-func (token *Token) GetModelLimits() []string {
-	if token.ModelLimits == "" {
-		return []string{}
-	}
-	return strings.Split(token.ModelLimits, ",")
-}
-
 func (token *Token) GetModelLimitsMap() map[string]bool {
-	limits := token.GetModelLimits()
 	limitsMap := make(map[string]bool)
-	for _, limit := range limits {
+	if token.ModelLimits == "" {
+		return limitsMap
+	}
+	for _, limit := range strings.Split(token.ModelLimits, ",") {
 		limitsMap[limit] = true
 	}
 	return limitsMap

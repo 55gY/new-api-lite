@@ -19,6 +19,18 @@ import { useTranslation } from 'react-i18next';
 const BACKUP_FORMAT = 'new-api-lite.config-backup';
 const BACKUP_VERSION = 1;
 
+// 与后端 model/config_backup.go 的 configBackupCredentialKeys 保持一致。
+const CONFIG_BACKUP_CREDENTIAL_KEYS = new Set([
+  'SMTPServer',
+  'SMTPFrom',
+  'SMTPAccount',
+  'SMTPToken',
+  'TurnstileSiteKey',
+  'TurnstileSecretKey',
+  'WorkerUrl',
+  'WorkerValidKey',
+]);
+
 const ConfigBackupSetting = () => {
   const { t } = useTranslation();
   const fileInputRef = useRef(null);
@@ -413,7 +425,68 @@ const ConfigBackupSetting = () => {
     });
   };
 
-  const renderCategories = (selected, setSelected, availableKeys) => (
+  // 与后端 model/config_backup.go 的 configBackupOptionCategory 保持一致，
+  // 把备份文件里的 options 键归到所属分类。
+  const getBackupOptionCategory = (key) => {
+    if (CONFIG_BACKUP_CREDENTIAL_KEYS.has(key)) {
+      return 'credentials';
+    }
+    if (
+      key.startsWith('global.') ||
+      key.startsWith('claude.') ||
+      key.startsWith('gemini.') ||
+      key.startsWith('qwen.')
+    ) {
+      return 'model';
+    }
+    if (key.startsWith('console_setting.')) {
+      return 'console';
+    }
+    if (
+      key.startsWith('performance_setting.') ||
+      key.startsWith('perf_metrics_setting.') ||
+      key === 'StreamCacheQueueLength'
+    ) {
+      return 'performance';
+    }
+    if (key.startsWith('fetch_setting.') || key.startsWith('legal.')) {
+      return 'security';
+    }
+    if (
+      key.startsWith('general_setting.') ||
+      key.startsWith('monitor_setting.') ||
+      key.startsWith('token_setting.') ||
+      key.startsWith('channel_affinity_setting.') ||
+      key.startsWith('Automatic') ||
+      key === 'ChannelDisableThreshold' ||
+      key === 'RetryTimes' ||
+      key === 'UserUsableGroups' ||
+      key === 'CheckSensitiveEnabled' ||
+      key === 'CheckSensitiveOnPromptEnabled' ||
+      key === 'StopOnSensitiveEnabled' ||
+      key === 'SensitiveWords'
+    ) {
+      return 'operation';
+    }
+    return 'system';
+  };
+
+  // 按上传备份文件内容计算各分类数量（口径与后端 ConfigBackupCategories
+  // 的 item_count 一致：目录=供应商数+模型数，渠道=渠道数，其余分类=options 键数）。
+  const countBackupCategories = (backup) => {
+    const counts = {};
+    for (const key of Object.keys(backup?.options || {})) {
+      const category = getBackupOptionCategory(key);
+      counts[category] = (counts[category] || 0) + 1;
+    }
+    counts.catalog =
+      (backup?.catalog?.vendors?.length || 0) +
+      (backup?.catalog?.models?.length || 0);
+    counts.channels = backup?.channels?.channels?.length || 0;
+    return counts;
+  };
+
+  const renderCategories = (selected, setSelected, availableKeys, itemCounts) => (
     <Checkbox.Group value={selected} onChange={setSelected}>
       <div className='grid grid-cols-1 gap-3 md:grid-cols-2'>
         {categories
@@ -425,7 +498,9 @@ const ConfigBackupSetting = () => {
                   <Typography.Text strong>{t(item.name)}</Typography.Text>
                   {item.sensitive && <Tag color='red'>{t('敏感信息')}</Tag>}
                   {item.destructive && <Tag color='orange'>{t('覆盖现有渠道')}</Tag>}
-                  <Tag color='blue'>{item.item_count}</Tag>
+                  <Tag color='blue'>
+                    {itemCounts ? (itemCounts[item.key] ?? 0) : item.item_count}
+                  </Tag>
                 </div>
                 <Typography.Paragraph className='!mb-0 !mt-2 !text-xs !text-gray-500'>
                   {t(item.description)}
@@ -493,6 +568,7 @@ const ConfigBackupSetting = () => {
                   selectedRestoreCategories,
                   setSelectedRestoreCategories,
                   importedBackup.categories,
+                  countBackupCategories(importedBackup),
                 )}
               </div>
               <Button className='mt-4' type='danger' onClick={handleRestore}>

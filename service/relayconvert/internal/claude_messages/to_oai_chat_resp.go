@@ -99,28 +99,6 @@ func StreamResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.ChatCo
 	return &response
 }
 
-func UsageFromClaudeAPIUsage(usage *dto.ClaudeUsage) *dto.Usage {
-	if usage == nil {
-		return &dto.Usage{}
-	}
-	semanticUsage := &dto.Usage{
-		PromptTokens:     usage.InputTokens,
-		CompletionTokens: usage.OutputTokens,
-		UsageSemantic:    "anthropic",
-		UsageSource:      "anthropic",
-		ProviderUsage:    dto.CloneProviderUsage(usage.ProviderUsage),
-	}
-	if semanticUsage.ProviderUsage == nil {
-		semanticUsage.ProviderUsage = dto.NewClaudeMessagesProviderUsage(usage)
-	}
-	semanticUsage.PromptTokensDetails.CachedTokens = usage.CacheReadInputTokens
-	semanticUsage.PromptTokensDetails.CachedCreationTokens = usage.CacheCreationInputTokens
-	semanticUsage.ClaudeCacheCreation5mTokens = usage.GetCacheCreation5mTokens()
-	semanticUsage.ClaudeCacheCreation1hTokens = usage.GetCacheCreation1hTokens()
-	semanticUsage.CompletionTokenDetails.ReasoningTokens = usage.GetThinkingTokens()
-	return UsageFromClaudeUsage(semanticUsage)
-}
-
 func UsageFromClaudeUsage(usage *dto.Usage) *dto.Usage {
 	mapped := buildOpenAIStyleUsageFromClaudeUsage(usage)
 	return &mapped

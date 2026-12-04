@@ -95,8 +95,6 @@ const (
 const (
 	// AdvancedCustomModelListPath 标识可选的 OpenAI 模型发现路由。
 	AdvancedCustomModelListPath = "/v1/models"
-	// AdvancedCustomBalancePath 标识渠道管理用的可选余额查询路由。
-	AdvancedCustomBalancePath = "/v1/dashboard/billing/credit_grants"
 )
 
 // AcceptsModel 报告该路由的 Models 列表是否接纳 model；空列表接纳全部。
@@ -150,19 +148,6 @@ func (c *AdvancedCustomConfig) ModelListRoute() (AdvancedCustomRoute, bool) {
 	}
 	for _, route := range c.Routes {
 		if strings.TrimSpace(route.IncomingPath) == AdvancedCustomModelListPath {
-			return route, true
-		}
-	}
-	return AdvancedCustomRoute{}, false
-}
-
-// BalanceRoute 返回显式配置的渠道管理余额路由。
-func (c *AdvancedCustomConfig) BalanceRoute() (AdvancedCustomRoute, bool) {
-	if c == nil {
-		return AdvancedCustomRoute{}, false
-	}
-	for _, route := range c.Routes {
-		if strings.TrimSpace(route.IncomingPath) == AdvancedCustomBalancePath {
 			return route, true
 		}
 	}
@@ -347,7 +332,6 @@ func (c *AdvancedCustomConfig) Validate() error {
 
 	paths := make(map[string]*advancedCustomPathModelState, len(c.Routes))
 	modelListRouteIndex := -1
-	balanceRouteIndex := -1
 	for i := range c.Routes {
 		route := c.Routes[i]
 		route.IncomingPath = strings.TrimSpace(route.IncomingPath)
@@ -366,31 +350,22 @@ func (c *AdvancedCustomConfig) Validate() error {
 		if strings.Contains(route.IncomingPath, "?") {
 			return fmt.Errorf("advanced_custom.advanced_routes[%d].incoming_path must not include query", i)
 		}
-		if route.IncomingPath == AdvancedCustomModelListPath || route.IncomingPath == AdvancedCustomBalancePath {
-			managementRouteName := route.IncomingPath
-			previousIndex := modelListRouteIndex
-			if route.IncomingPath == AdvancedCustomBalancePath {
-				previousIndex = balanceRouteIndex
+		if route.IncomingPath == AdvancedCustomModelListPath {
+			if modelListRouteIndex >= 0 {
+				return fmt.Errorf("advanced_custom.advanced_routes[%d] duplicates the %s route at advanced_routes[%d]", i, route.IncomingPath, modelListRouteIndex)
 			}
-			if previousIndex >= 0 {
-				return fmt.Errorf("advanced_custom.advanced_routes[%d] duplicates the %s route at advanced_routes[%d]", i, managementRouteName, previousIndex)
-			}
-			if route.IncomingPath == AdvancedCustomModelListPath {
-				modelListRouteIndex = i
-			} else {
-				balanceRouteIndex = i
-			}
+			modelListRouteIndex = i
 			if len(normalizeAdvancedCustomRouteModels(route.Models)) > 0 {
-				return fmt.Errorf("advanced_custom.advanced_routes[%d].models must be empty for %s", i, managementRouteName)
+				return fmt.Errorf("advanced_custom.advanced_routes[%d].models must be empty for %s", i, route.IncomingPath)
 			}
 			if route.Converter != advancedCustomConverterNone {
-				return fmt.Errorf("advanced_custom.advanced_routes[%d].converter must be none for %s", i, managementRouteName)
+				return fmt.Errorf("advanced_custom.advanced_routes[%d].converter must be none for %s", i, route.IncomingPath)
 			}
 			if strings.Contains(upstreamPath, advancedCustomModelPlaceholder) {
-				return fmt.Errorf("advanced_custom.advanced_routes[%d].upstream_path must not contain %s for %s", i, advancedCustomModelPlaceholder, managementRouteName)
+				return fmt.Errorf("advanced_custom.advanced_routes[%d].upstream_path must not contain %s for %s", i, advancedCustomModelPlaceholder, route.IncomingPath)
 			}
 			if route.PassThroughBodyEnabled {
-				return fmt.Errorf("advanced_custom.advanced_routes[%d].pass_through_body_enabled must be false for %s", i, managementRouteName)
+				return fmt.Errorf("advanced_custom.advanced_routes[%d].pass_through_body_enabled must be false for %s", i, route.IncomingPath)
 			}
 		}
 		if err := validateAdvancedCustomRouteModels(i, route.IncomingPath, route.Models, paths); err != nil {

@@ -42,9 +42,6 @@ func (w *auditResponseWriter) WriteString(s string) (int, error) {
 // 未命中的写操作回退为 action="generic"，前端展示 "METHOD route"。
 // lite 说明：只含本项目实际存在的路由；计费/订阅/兑换码/任务等已删子系统路由不在此列。
 var auditRouteActions = map[string]string{
-	// 用户管理
-	"POST /api/user/manage": "user.manage",
-
 	// 系统设置（root）
 	"PATCH /api/option/request_policy":          "option.update",
 	"DELETE /api/option/channel_affinity_cache": "option.clear_affinity_cache",

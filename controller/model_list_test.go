@@ -105,7 +105,6 @@ func TestListModelsIncludesEnabledModels(t *testing.T) {
 		Id:       1001,
 		Username: "model-list-user",
 		Password: "password",
-		Group:    "default",
 		Status:   common.UserStatusEnabled,
 	}).Error)
 	require.NoError(t, db.Create(&model.Channel{
@@ -142,7 +141,6 @@ func TestListModelsExcludesDisabledChannelsAndRestores(t *testing.T) {
 		Id:       1002,
 		Username: "model-list-status-user",
 		Password: "password",
-		Group:    "default",
 		Status:   common.UserStatusEnabled,
 	}).Error)
 	require.NoError(t, db.Create(&[]model.Channel{
@@ -182,7 +180,6 @@ func TestAddChannelDefaultsToEnabledAndListsModels(t *testing.T) {
 		Id:       1003,
 		Username: "model-list-new-channel-user",
 		Password: "password",
-		Group:    "default",
 		Status:   common.UserStatusEnabled,
 	}).Error)
 
@@ -261,7 +258,6 @@ func TestAddAdvancedCustomChannelDefaultsToEnabledAndListsModels(t *testing.T) {
 		Id:       1004,
 		Username: "model-list-advanced-custom-user",
 		Password: "password",
-		Group:    "default",
 		Status:   common.UserStatusEnabled,
 	}).Error)
 

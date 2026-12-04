@@ -101,15 +101,11 @@ func TestAdvancedCustomValidateConverterPath(t *testing.T) {
 func TestAdvancedCustomValidateManagementRoutes(t *testing.T) {
 	valid := &AdvancedCustomConfig{Routes: []AdvancedCustomRoute{
 		{IncomingPath: AdvancedCustomModelListPath, UpstreamPath: "https://upstream.example/models", Converter: "none"},
-		{IncomingPath: AdvancedCustomBalancePath, UpstreamPath: "/provider/balance", Converter: "none"},
 	}}
 	require.NoError(t, valid.Validate())
 	route, ok := valid.ModelListRoute()
 	require.True(t, ok)
 	assert.Equal(t, "https://upstream.example/models", route.UpstreamPath)
-	route, ok = valid.BalanceRoute()
-	require.True(t, ok)
-	assert.Equal(t, "/provider/balance", route.UpstreamPath)
 
 	cases := []struct {
 		name   string
@@ -129,9 +125,6 @@ func TestAdvancedCustomValidateManagementRoutes(t *testing.T) {
 			{IncomingPath: AdvancedCustomModelListPath, UpstreamPath: "/v1/models"},
 			{IncomingPath: AdvancedCustomModelListPath, UpstreamPath: "/provider/models"},
 		}, want: "duplicates the /v1/models route"},
-		{name: "balance with pass through", routes: []AdvancedCustomRoute{
-			{IncomingPath: AdvancedCustomBalancePath, UpstreamPath: "/provider/balance", PassThroughBodyEnabled: true},
-		}, want: "pass_through_body_enabled must be false"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -285,5 +278,4 @@ func TestAdvancedCustomRouteAuthAndConverterAllowed(t *testing.T) {
 	require.NoError(t, queryAuth.Validate())
 	assert.Equal(t, AdvancedCustomAuthTypeNone, "none")
 	assert.Equal(t, "/v1/models", AdvancedCustomModelListPath)
-	assert.Equal(t, "/v1/dashboard/billing/credit_grants", AdvancedCustomBalancePath)
 }

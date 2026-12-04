@@ -29,7 +29,6 @@ func seedUpdateSelfUser(t *testing.T, db *gorm.DB, withPassword bool, setting dt
 		DisplayName: "Test",
 		Role:        1,
 		Status:      1,
-		Group:       "default",
 	}
 	if withPassword {
 		hash, err := common.HashAccountPassword("oldpassword123")

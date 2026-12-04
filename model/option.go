@@ -1,7 +1,6 @@
 package model
 
 import (
-	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/55gY/new-api-lite/setting/operation_setting"
 	"github.com/55gY/new-api-lite/setting/performance_setting"
 	"github.com/55gY/new-api-lite/setting/system_setting"
-	"gorm.io/gorm"
 )
 
 type Option struct {
@@ -32,20 +30,6 @@ func notifyConfigChanged(key string) {
 		return
 	}
 	ConfigChangedHook("option:" + key)
-}
-
-// notifyConfigChangedBulk 在批量配置成功落盘后调一次 hook；
-// 全是内部状态 key 时不触发。
-func notifyConfigChangedBulk(values map[string]string) {
-	if ConfigChangedHook == nil {
-		return
-	}
-	for key := range values {
-		if !IsGistBackupStateKey(key) {
-			ConfigChangedHook("options:bulk")
-			return
-		}
-	}
 }
 
 // Gist 加密备份在 options 表里的非敏感元数据 key（Phase 2）。
@@ -191,62 +175,6 @@ func UpdateOption(key string, value string) error {
 		return err
 	}
 	notifyConfigChanged(key)
-	return nil
-}
-
-// UpdateOptionsBulk persists multiple key/value pairs in a single database
-// transaction, then dispatches them through updateOptionMap in one pass. If
-// any DB write fails the whole transaction rolls back and no in-memory state
-// is touched — safe for callers that must commit a set of related options
-// atomically (e.g. payment gateway binding).
-func UpdateOptionsBulk(values map[string]string) error {
-	if len(values) == 0 {
-		return nil
-	}
-	// 批量里含请求策略键时，先整体校验合并后的策略，失败则整批不写。
-	for key := range values {
-		if IsRequestPolicyOption(key) {
-			options := maps.Clone(CurrentRequestPolicy().Options)
-			for k, v := range values {
-				if IsRequestPolicyOption(k) {
-					options[k] = v
-				}
-			}
-			if _, err := BuildRequestPolicy(options); err != nil {
-				return err
-			}
-			break
-		}
-	}
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		for k, v := range values {
-			option := Option{Key: k}
-			if err := tx.FirstOrCreate(&option, Option{Key: k}).Error; err != nil {
-				return err
-			}
-			option.Value = v
-			if err := tx.Save(&option).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for k, v := range values {
-		if err := updateOptionMap(k, v); err != nil {
-			return err
-		}
-	}
-	// 批量写入后若含策略键，重建快照使其与库内值一致。
-	for k := range values {
-		if IsRequestPolicyOption(k) {
-			_ = refreshRequestPolicySnapshot()
-			break
-		}
-	}
-	notifyConfigChangedBulk(values)
 	return nil
 }
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -63,15 +62,6 @@ func StartCodexOAuth(c *gin.Context) {
 	startCodexOAuthWithChannelID(c, 0)
 }
 
-func StartCodexOAuthForChannel(c *gin.Context) {
-	channelID, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		common.ApiError(c, fmt.Errorf("invalid channel id: %w", err))
-		return
-	}
-	startCodexOAuthWithChannelID(c, channelID)
-}
-
 func startCodexOAuthWithChannelID(c *gin.Context, channelID int) {
 	if channelID > 0 {
 		ch, err := model.GetChannelById(channelID, false)
@@ -112,15 +102,6 @@ func startCodexOAuthWithChannelID(c *gin.Context, channelID int) {
 
 func CompleteCodexOAuth(c *gin.Context) {
 	completeCodexOAuthWithChannelID(c, 0)
-}
-
-func CompleteCodexOAuthForChannel(c *gin.Context) {
-	channelID, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		common.ApiError(c, fmt.Errorf("invalid channel id: %w", err))
-		return
-	}
-	completeCodexOAuthWithChannelID(c, channelID)
 }
 
 func completeCodexOAuthWithChannelID(c *gin.Context, channelID int) {

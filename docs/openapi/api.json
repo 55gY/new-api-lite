@@ -1218,55 +1218,6 @@
         ]
       }
     },
-    "/api/user/manage": {
-      "post": {
-        "summary": "管理用户状态",
-        "deprecated": false,
-        "description": "👨‍💼 需要管理员权限（Admin）",
-        "tags": [
-          "用户管理"
-        ],
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "integer"
-                  },
-                  "action": {
-                    "type": "string",
-                    "enum": [
-                      "disable",
-                      "enable",
-                      "delete",
-                      "promote",
-                      "demote"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功",
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "Combination343": []
-          },
-          {
-            "Combination1243": []
-          }
-        ]
-      }
-    },
     "/api/user/topup/info": {
       "get": {
         "summary": "获取充值信息",

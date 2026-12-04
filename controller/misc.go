@@ -7,7 +7,6 @@ import (
 	"github.com/55gY/new-api-lite/common"
 	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/logger"
-	"github.com/55gY/new-api-lite/middleware"
 	"github.com/55gY/new-api-lite/model"
 	"github.com/55gY/new-api-lite/setting"
 	"github.com/55gY/new-api-lite/setting/console_setting"
@@ -16,24 +15,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
-
-func TestStatus(c *gin.Context) {
-	err := model.PingDB()
-	if err != nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"success": false,
-			"message": "数据库连接失败",
-		})
-		return
-	}
-	// 获取HTTP统计信息
-	httpStats := middleware.GetStats()
-	c.JSON(http.StatusOK, gin.H{
-		"success":    true,
-		"message":    "Server is running",
-		"http_stats": httpStats,
-	})
-}
 
 func GetStatus(c *gin.Context) {
 

@@ -369,54 +369,6 @@ func TestAdaptorConverterDoesNotSupportDirection(t *testing.T) {
 	assert.Contains(t, err.Error(), "does not support Anthropic Messages requests")
 }
 
-func TestAdaptorModelListAndBalanceRoutes(t *testing.T) {
-	cfg := &dto.AdvancedCustomConfig{
-		Routes: []dto.AdvancedCustomRoute{
-			{
-				IncomingPath: "/v1/chat/completions",
-				UpstreamPath: "/v1/chat/completions",
-				Converter:    relayconvert.ConverterNone,
-			},
-			{
-				IncomingPath: "/v1/models",
-				UpstreamPath: "/v1/models",
-				Converter:    relayconvert.ConverterNone,
-			},
-			{
-				IncomingPath: "/v1/dashboard/billing/credit_grants",
-				UpstreamPath: "https://billing.example.com/v1/dashboard/billing/credit_grants",
-				Converter:    relayconvert.ConverterNone,
-			},
-		},
-	}
-	a := &Adaptor{}
-	info := testInfo(cfg, "", "", "")
-
-	url, header, err := a.BuildModelListRequest(info)
-	require.NoError(t, err)
-	assert.Equal(t, "https://example.com/v1/models", url)
-	assert.Equal(t, "Bearer test-key", header.Get("Authorization"))
-
-	url, header, err = a.BuildBalanceRequest(info)
-	require.NoError(t, err)
-	assert.Equal(t, "https://billing.example.com/v1/dashboard/billing/credit_grants", url)
-	assert.Equal(t, "Bearer test-key", header.Get("Authorization"))
-
-	// 未配管理路由时报错明确。
-	noMgmt := &dto.AdvancedCustomConfig{
-		Routes: []dto.AdvancedCustomRoute{
-			{IncomingPath: "/v1/chat/completions", UpstreamPath: "/v1/chat/completions", Converter: relayconvert.ConverterNone},
-		},
-	}
-	info = testInfo(noMgmt, "", "", "")
-	_, _, err = a.BuildModelListRequest(info)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "/v1/models")
-	_, _, err = a.BuildBalanceRequest(info)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "/v1/dashboard/billing/credit_grants")
-}
-
 func TestAdaptorSetupRequestHeader(t *testing.T) {
 	// 默认：Bearer。
 	a := &Adaptor{}

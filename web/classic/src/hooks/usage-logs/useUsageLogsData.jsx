@@ -88,7 +88,6 @@ export const useLogsData = () => {
   const [formApi, setFormApi] = useState(null);
   let now = new Date();
   const formInitValues = {
-    username: '',
     token_name: '',
     model_name: '',
     channel: '',
@@ -220,7 +219,6 @@ export const useLogsData = () => {
     }
 
     return {
-      username: formValues.username || '',
       token_name: formValues.token_name || '',
       model_name: formValues.model_name || '',
       start_timestamp,
@@ -259,7 +257,6 @@ export const useLogsData = () => {
 
   const getLogStat = async () => {
     const {
-      username,
       token_name,
       model_name,
       start_timestamp,
@@ -271,7 +268,7 @@ export const useLogsData = () => {
     const currentLogType = formLogType !== undefined ? formLogType : logType;
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
-    let url = `/api/log/stat?type=${currentLogType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&exclude_model_test=${exclude_model_test}`;
+    let url = `/api/log/stat?type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&exclude_model_test=${exclude_model_test}`;
     url = encodeURI(url);
     let res = await API.get(url);
     const { success, message, data } = res.data;
@@ -587,7 +584,6 @@ export const useLogsData = () => {
 
     let url = '';
     const {
-      username,
       token_name,
       model_name,
       start_timestamp,
@@ -608,7 +604,7 @@ export const useLogsData = () => {
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
     if (isAdminUser) {
-      url = `/api/log/?p=${startIdx}&page_size=${pageSize}&type=${currentLogType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
+      url = `/api/log/?p=${startIdx}&page_size=${pageSize}&type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
     } else {
       url = `/api/log/self/?p=${startIdx}&page_size=${pageSize}&type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
     }
@@ -633,7 +629,6 @@ export const useLogsData = () => {
   // 会话 cookie 随请求发送，无需另传 token。
   const exportLogs = () => {
     const {
-      username,
       token_name,
       model_name,
       start_timestamp,
@@ -649,7 +644,7 @@ export const useLogsData = () => {
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
     let url = '';
     if (isAdminUser) {
-      url = `/api/log/export?type=${currentLogType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
+      url = `/api/log/export?type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
     } else {
       url = `/api/log/self/export?type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&request_id=${request_id}&exclude_model_test=${exclude_model_test}`;
     }
