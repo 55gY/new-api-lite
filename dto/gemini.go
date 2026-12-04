@@ -198,10 +198,6 @@ func (c *GeminiThinkingConfig) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c *GeminiThinkingConfig) SetThinkingBudget(budget int) {
-	c.ThinkingBudget = &budget
-}
-
 type GeminiInlineData struct {
 	MimeType string `json:"mimeType"`
 	Data     string `json:"data"`
@@ -509,7 +505,6 @@ type GeminiImagePrediction struct {
 	MimeType           string `json:"mimeType"`
 	BytesBase64Encoded string `json:"bytesBase64Encoded"`
 	RaiFilteredReason  string `json:"raiFilteredReason,omitempty"`
-	SafetyAttributes   any    `json:"safetyAttributes,omitempty"`
 }
 
 // Embedding related structs

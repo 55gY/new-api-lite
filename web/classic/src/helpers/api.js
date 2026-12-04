@@ -208,29 +208,3 @@ export async function loadChannelModels() {
   localStorage.setItem('channel_models', JSON.stringify(data));
 }
 
-export function getChannelModels(type) {
-  if (channelModels !== undefined && type in channelModels) {
-    if (!channelModels[type]) {
-      return [];
-    }
-    return channelModels[type];
-  }
-  let models = localStorage.getItem('channel_models');
-  if (!models) {
-    return [];
-  }
-  try {
-    const parsed = JSON.parse(models);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('invalid cached channel models');
-    }
-    channelModels = parsed;
-    if (type in channelModels) {
-      return channelModels[type] || [];
-    }
-  } catch (error) {
-    console.warn('Ignoring invalid cached channel models', error);
-    localStorage.removeItem('channel_models');
-  }
-  return [];
-}

@@ -32,6 +32,7 @@ import {
   CHANNEL_OPTIONS,
   MODEL_FETCHABLE_CHANNEL_TYPES,
 } from '../../../../constants';
+import { splitModelMappingValues } from '../../../../hooks/models/modelUtils';
 import {
   SideSheet,
   Space,
@@ -132,12 +133,6 @@ const DEPRECATED_DOUBAO_CODING_PLAN_BASE_URL = 'doubao-coding-plan';
 const MODEL_FETCHABLE_TYPES = new Set([
   1, 4, 14, 34, 17, 26, 27, 24, 47, 25, 20, 23, 31, 40, 42, 48, 43,
 ]);
-
-const splitModelMappingValues = (value) =>
-  String(value ?? '')
-    .split(',')
-    .map((model) => model.trim())
-    .filter(Boolean);
 
 function type2secretPrompt(type) {
   // inputs.type === 15 ? '按照如下格式输入：APIKey|SecretKey' : (inputs.type === 18 ? '按照如下格式输入：APPID|APISecret|APIKey' : '请输入渠道对应的鉴权密钥')

@@ -71,18 +71,15 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       {
         text: t('数据看板'),
         itemKey: 'detail',
-        to: '/detail',
         className: dataExportEnabled ? '' : 'tableHiddle',
       },
       {
         text: t('令牌管理'),
         itemKey: 'token',
-        to: '/token',
       },
       {
         text: t('使用日志'),
         itemKey: 'log',
-        to: '/log',
       },
     ];
 
@@ -100,7 +97,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       {
         text: t('个人设置'),
         itemKey: 'personal',
-        to: '/personal',
       },
     ];
 
@@ -118,25 +114,21 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       {
         text: t('渠道管理'),
         itemKey: 'channel',
-        to: '/channel',
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {
         text: t('模型列表'),
         itemKey: 'models',
-        to: '/console/models',
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {
         text: t('审计日志'),
         itemKey: 'audit',
-        to: '/audit',
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {
         text: t('系统设置'),
         itemKey: 'setting',
-        to: '/setting',
         className: isRoot() ? '' : 'tableHiddle',
       },
     ];
@@ -155,7 +147,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       {
         text: t('操练场'),
         itemKey: 'playground',
-        to: '/playground',
       },
     ];
 

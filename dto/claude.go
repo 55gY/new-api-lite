@@ -92,11 +92,6 @@ func (c *ClaudeMediaMessage) GetStringContent() string {
 	return ""
 }
 
-func (c *ClaudeMediaMessage) GetJsonRowString() string {
-	jsonContent, _ := common.Marshal(c)
-	return string(jsonContent)
-}
-
 func (c *ClaudeMediaMessage) SetContent(content any) {
 	c.Content = content
 }
@@ -650,16 +645,6 @@ func (u *ClaudeUsage) GetThinkingTokens() int {
 		return 0
 	}
 	return min(max(u.OutputTokensDetails.ThinkingTokens, 0), max(u.OutputTokens, 0))
-}
-
-func (u *ClaudeUsage) GetCacheCreationTotalTokens() int {
-	if u == nil {
-		return 0
-	}
-	if u.CacheCreationInputTokens > 0 {
-		return u.CacheCreationInputTokens
-	}
-	return u.GetCacheCreation5mTokens() + u.GetCacheCreation1hTokens()
 }
 
 type ClaudeServerToolUse struct {

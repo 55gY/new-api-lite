@@ -33,14 +33,6 @@ func (p *RetryParam) GetMappedRetry() int {
 	return *p.MappedRetry
 }
 
-func (p *RetryParam) SetActualRetry(retry int) {
-	p.ActualRetry = &retry
-}
-
-func (p *RetryParam) SetMappedRetry(retry int) {
-	p.MappedRetry = &retry
-}
-
 func (p *RetryParam) IncreaseActualRetry() {
 	if p.resetNextTry {
 		p.resetNextTry = false
@@ -66,10 +58,6 @@ func (p *RetryParam) IncreaseMappedRetry() {
 func (p *RetryParam) SwitchToMappedPhase() {
 	p.IsMappedPhase = true
 	p.MappedRetry = new(int)
-}
-
-func (p *RetryParam) ResetRetryNextTry() {
-	p.resetNextTry = true
 }
 
 // CacheGetRandomSatisfiedChannel tries to get a random channel that satisfies the requirements.

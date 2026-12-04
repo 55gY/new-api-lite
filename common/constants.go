@@ -16,13 +16,8 @@ var SystemName = "New API Lite"
 var Footer = ""
 var Logo = ""
 
-func ThemeAwarePath(suffix string) string {
-	return suffix
-}
-
 // var ChatLink = ""
 // var ChatLink2 = ""
-var DrawingEnabled = true
 var DataExportEnabled = true
 var DataExportInterval = 5         // unit: minute
 var DataExportDefaultTime = "day"  // unit: day
@@ -143,13 +138,6 @@ const (
 func IsValidateRole(role int) bool {
 	return role == RoleGuestUser || role == RoleCommonUser || role == RoleAdminUser || role == RoleRootUser
 }
-
-var (
-	FileUploadPermission    = RoleGuestUser
-	FileDownloadPermission  = RoleGuestUser
-	ImageUploadPermission   = RoleGuestUser
-	ImageDownloadPermission = RoleGuestUser
-)
 
 const (
 	UserStatusEnabled  = 1 // don't use 0, 0 is the default value!

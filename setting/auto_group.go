@@ -10,15 +10,6 @@ var autoGroups = []string{
 
 var DefaultUseAutoGroup = false
 
-func ContainsAutoGroup(group string) bool {
-	for _, autoGroup := range autoGroups {
-		if autoGroup == group {
-			return true
-		}
-	}
-	return false
-}
-
 func UpdateAutoGroupsByJsonString(jsonString string) error {
 	autoGroups = make([]string, 0)
 	return common.Unmarshal([]byte(jsonString), &autoGroups)
@@ -30,8 +21,4 @@ func AutoGroups2JsonString() string {
 		return "[]"
 	}
 	return string(jsonBytes)
-}
-
-func GetAutoGroups() []string {
-	return autoGroups
 }

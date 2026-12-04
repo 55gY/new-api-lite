@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import i18next from 'i18next';
-import { Modal, Tag, Typography, Avatar } from '@douyinfe/semi-ui';
+import { Modal, Tag, Typography } from '@douyinfe/semi-ui';
 import { copy, showSuccess } from './utils';
 import { MOBILE_BREAKPOINT } from '../hooks/common/useIsMobile';
 import { visit } from 'unist-util-visit';
@@ -53,36 +53,6 @@ import {
   Replicate,
 } from '@lobehub/icons';
 
-const lobeIconMap = {
-  OpenAI,
-  Claude,
-  Gemini,
-  Moonshot,
-  Zhipu,
-  Qwen,
-  DeepSeek,
-  Minimax,
-  Wenxin,
-  Spark,
-  Hunyuan,
-  Cohere,
-  Cloudflare,
-  Ai360,
-  Yi,
-  Jina,
-  Mistral,
-  XAI,
-  Ollama,
-  Doubao,
-  Xinference,
-  OpenRouter,
-  Dify,
-  Coze,
-  SiliconCloud,
-  FastGPT,
-  Perplexity,
-  Replicate,
-};
 
 import {
   LayoutDashboard,
@@ -374,93 +344,6 @@ export function getChannelIcon(channelType) {
       }
 }
 
-/**
-     * 根据图标名称动态获取 LobeHub 图标组件
-     * 支持：
-     * - 基础："OpenAI"、"OpenAI.Color" 等
-     * - 额外属性（点号链式）："OpenAI.Avatar.type={'platform'}"、"OpenRouter.Avatar.shape={'square'}"
-     * - 继续兼容第二参数 size；若字符串里有 size=，以字符串为准
-     * @param {string} iconName - 图标名称/描述
- * @param {number} size - 图标大小，默认为 14
- * @returns {JSX.Element} - 对应的图标组件或 Avatar
- */
-export function getLobeHubIcon(iconName, size = 14) {
-  if (typeof iconName === 'string') iconName = iconName.trim();
-  // 如果没有图标名称，返回 Avatar
-  if (!iconName) {
-    return <Avatar size='extra-extra-small'>?</Avatar>;
-  }
-
-  // 解析组件路径与点号链式属性
-  const segments = String(iconName).split('.');
-  const baseKey = segments[0];
-  const BaseIcon = lobeIconMap[baseKey];
-
-  let IconComponent = undefined;
-  let propStartIndex = 1;
-
-  if (BaseIcon && segments.length > 1 && BaseIcon[segments[1]]) {
-    IconComponent = BaseIcon[segments[1]];
-    propStartIndex = 2;
-  } else {
-    IconComponent = lobeIconMap[baseKey];
-    propStartIndex = 1;
-  }
-
-  // 失败兜底
-  if (
-      !IconComponent ||
-      (typeof IconComponent !== 'function' && typeof IconComponent !== 'object')
-  ) {
-    const firstLetter = String(iconName).charAt(0).toUpperCase();
-    return <Avatar size='extra-extra-small'>{firstLetter}</Avatar>;
-  }
-
-  // 解析点号链式属性，形如：key={...}、key='...'、key="..."、key=123、key、key=true/false
-  const props = {};
-
-  const parseValue = (raw) => {
-    if (raw == null) return true;
-    let v = String(raw).trim();
-    // 去除一层花括号包裹
-    if (v.startsWith('{') && v.endsWith('}')) {
-      v = v.slice(1, -1).trim();
-    }
-    // 去除引号
-    if (
-        (v.startsWith('"') && v.endsWith('"')) ||
-        (v.startsWith("'") && v.endsWith("'"))
-    ) {
-      return v.slice(1, -1);
-    }
-    // 布尔
-    if (v === 'true') return true;
-    if (v === 'false') return false;
-    // 数字
-    if (/^-?\d+(?:\.\d+)?$/.test(v)) return Number(v);
-    // 其他原样返回字符串
-    return v;
-  };
-
-  for (let i = propStartIndex; i < segments.length; i++) {
-    const seg = segments[i];
-    if (!seg) continue;
-    const eqIdx = seg.indexOf('=');
-    if (eqIdx === -1) {
-      props[seg.trim()] = true;
-      continue;
-    }
-    const key = seg.slice(0, eqIdx).trim();
-    const valRaw = seg.slice(eqIdx + 1).trim();
-    props[key] = parseValue(valRaw);
-  }
-
-  // 兼容第二参数 size，若字符串中未显式指定 size，则使用函数入参
-  if (props.size == null && size != null) props.size = size;
-
-  return <IconComponent {...props} />;
-}
-
 // 颜色列表
 const colors = [
   'amber',
@@ -622,156 +505,6 @@ export function renderModelTag(modelName, options = {}) {
   );
 }
 
-export function renderText(text, limit) {
-  if (text.length > limit) {
-    return text.slice(0, limit - 3) + '...';
-  }
-  return text;
-}
-
-/**
- * Render group tags based on the input group string
- * @param {string} group - The input group string
- * @returns {JSX.Element} - The rendered group tags
- */
-export function renderGroup(group) {
-  if (group === '') {
-    return (
-        <Tag key='default' color='white' shape='circle'>
-          {i18next.t('用户分组')}
-        </Tag>
-    );
-  }
-
-  const tagColors = {
-    vip: 'yellow',
-    pro: 'yellow',
-    svip: 'red',
-    premium: 'red',
-  };
-
-  const groups = group.split(',').sort();
-
-  return (
-      <span key={group}>
-      {groups.map((group) => (
-          <Tag
-              color={tagColors[group] || stringToColor(group)}
-              key={group}
-              shape='circle'
-              onClick={async (event) => {
-                event.stopPropagation();
-                if (await copy(group)) {
-                  showSuccess(i18next.t('已复制：') + group);
-                } else {
-                  Modal.error({
-                    title: i18next.t('无法复制到剪贴板，请手动复制'),
-                    content: group,
-                  });
-                }
-              }}
-          >
-            {group}
-          </Tag>
-      ))}
-    </span>
-  );
-}
-
-export function renderRatio(ratio) {
-  let color = 'green';
-  if (ratio > 5) {
-    color = 'red';
-  } else if (ratio > 3) {
-    color = 'orange';
-  } else if (ratio > 1) {
-    color = 'blue';
-  }
-  return (
-      <Tag color={color}>
-        {ratio}x {i18next.t('倍率')}
-      </Tag>
-  );
-}
-
-const measureTextWidth = (
-    text,
-    style = {
-      fontSize: '14px',
-      fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    },
-    containerWidth,
-) => {
-  const span = document.createElement('span');
-
-  span.style.visibility = 'hidden';
-  span.style.position = 'absolute';
-  span.style.whiteSpace = 'nowrap';
-  span.style.fontSize = style.fontSize;
-  span.style.fontFamily = style.fontFamily;
-
-  span.textContent = text;
-
-  document.body.appendChild(span);
-  const width = span.offsetWidth;
-
-  document.body.removeChild(span);
-
-  return width;
-};
-
-export function truncateText(text, maxWidth = 200) {
-  const isMobileScreen = window.matchMedia(
-      `(max-width: ${MOBILE_BREAKPOINT - 1}px)`,
-  ).matches;
-  if (!isMobileScreen) {
-    return text;
-  }
-  if (!text) return text;
-
-  try {
-    // Handle percentage-based maxWidth
-    let actualMaxWidth = maxWidth;
-    if (typeof maxWidth === 'string' && maxWidth.endsWith('%')) {
-      const percentage = parseFloat(maxWidth) / 100;
-      // Use window width as fallback container width
-      actualMaxWidth = window.innerWidth * percentage;
-    }
-
-    const width = measureTextWidth(text);
-    if (width <= actualMaxWidth) return text;
-
-    let left = 0;
-    let right = text.length;
-    let result = text;
-
-    while (left <= right) {
-      const mid = Math.floor((left + right) / 2);
-      const truncated = text.slice(0, mid) + '...';
-      const currentWidth = measureTextWidth(truncated);
-
-      if (currentWidth <= actualMaxWidth) {
-        result = truncated;
-        left = mid + 1;
-      } else {
-        right = mid - 1;
-      }
-    }
-
-    return result;
-  } catch (error) {
-    console.warn(
-        'Text measurement failed, falling back to character count',
-        error,
-    );
-    if (text.length > 20) {
-      return text.slice(0, 17) + '...';
-    }
-    return text;
-  }
-}
-
 export function renderNumber(num) {
   if (num >= 1000000000) {
     return (num / 1000000000).toFixed(1) + 'B';
@@ -782,35 +515,6 @@ export function renderNumber(num) {
   } else {
     return num;
   }
-}
-
-export function renderNumberWithPoint(num) {
-  if (num === undefined) return '';
-  num = num.toFixed(2);
-  if (num >= 100000) {
-    // Convert number to string to manipulate it
-    let numStr = num.toString();
-    // Find the position of the decimal point
-    let decimalPointIndex = numStr.indexOf('.');
-
-    let wholePart = numStr;
-    let decimalPart = '';
-
-    // If there is a decimal point, split the number into whole and decimal parts
-    if (decimalPointIndex !== -1) {
-      wholePart = numStr.slice(0, decimalPointIndex);
-      decimalPart = numStr.slice(decimalPointIndex);
-    }
-
-    // Take the first two and last two digits of the whole number part
-    let shortenedWholePart = wholePart.slice(0, 2) + '..' + wholePart.slice(-2);
-
-    // Return the formatted number
-    return shortenedWholePart + decimalPart;
-  }
-
-  // If the number is less than 100,000, return it unmodified
-  return num;
 }
 
 export function rehypeSplitWordsIntoSpans(options = {}) {

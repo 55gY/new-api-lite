@@ -50,7 +50,6 @@ var auditContentTemplates = map[string]string{
 	"channel.delete_batch":       "Batch deleted ${count} channels",
 	"channel.delete_disabled":    "Deleted all disabled channels (${count})",
 	"channel.status_update":      "Updated channel status (ID: ${id}, status ${status})",
-	"channel.key_view":           "Viewed channel key ${name} (ID: ${id})",
 	"channel.tag_disable":        "Disabled channels with tag ${tag}",
 	"channel.tag_enable":         "Enabled channels with tag ${tag}",
 	"channel.tag_edit":           "Edited channels with tag ${tag}",
@@ -67,9 +66,6 @@ var auditContentTemplates = map[string]string{
 	"token.delete_batch":   "API token batch deletion",
 	"token.key_view":       "API token key access",
 	"token.key_view_batch": "API token batch key access",
-
-	"vendor.metadata.save":   "Saved vendor ${name} (ID: ${vendor_id})",
-	"vendor.metadata.delete": "Deleted vendor (ID: ${vendor_id})",
 
 	"log.delete":                   "Deleted history logs",
 	"option.clear_affinity_cache":  "Cleared channel affinity cache",
@@ -158,26 +154,6 @@ func recordUserSecurityAudit(c *gin.Context, userId int, action string, params m
 		}
 	}
 	model.RecordOperationAuditLog(userId, c.GetInt("role"), auditContentEN(action, params), c.ClientIP(), action, params, nil, auditInfo, c)
-}
-
-func tokenAuditParams(c *gin.Context) model.AuditFields {
-	params, ok := common.GetContextKeyType[model.AuditFields](c, constant.ContextKeyTokenAuditParams)
-	if !ok {
-		params = model.AuditFields{}
-		common.SetContextKey(c, constant.ContextKeyTokenAuditParams, params)
-	}
-	return params
-}
-
-func tokenBatchAuditParams(c *gin.Context, ids []int) model.AuditFields {
-	params := tokenAuditParams(c)
-	params["total"] = len(ids)
-	// Bound audit payloads without changing the batch operation's limits.
-	params["requested_ids"] = append([]int{}, ids[:min(len(ids), 100)]...)
-	if len(ids) > 100 {
-		params["requested_ids_truncated"] = true
-	}
-	return params
 }
 
 // GetAuditLogs 查询独立审计日志。管理员看全部（root 含特权字段），

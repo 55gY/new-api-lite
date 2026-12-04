@@ -49,18 +49,6 @@ token.exhausted: "该令牌额度已用尽 TokenStatusExhausted[sk-{{.Prefix}}**
 token.status_unavailable: "该令牌状态不可用"
 token.db_error: "无效的令牌，数据库查询出错，请联系管理员"
 
-# Redemption messages
-redemption.name_length: "兑换码名称长度必须在1-20之间"
-redemption.count_positive: "兑换码个数必须大于0"
-redemption.count_max: "一次兑换码批量生成的个数不能大于 100"
-redemption.create_failed: "创建兑换码失败，请稍后重试"
-redemption.invalid: "无效的兑换码"
-redemption.used: "该兑换码已被使用"
-redemption.expired: "该兑换码已过期"
-redemption.failed: "兑换失败，请稍后重试"
-redemption.not_provided: "未提供兑换码"
-redemption.expire_time_invalid: "过期时间不能早于当前时间"
-
 # User messages
 user.password_login_disabled: "管理员关闭了密码登录"
 user.username_or_password_empty: "用户名或密码为空"
@@ -99,39 +87,6 @@ quota.negative: "额度不能为负数！"
 quota.exceed_max: "额度值超出有效范围"
 quota.insufficient: "额度不足"
 
-# Subscription messages
-subscription.not_enabled: "套餐未启用"
-subscription.title_empty: "套餐标题不能为空"
-subscription.price_negative: "价格不能为负数"
-subscription.price_max: "价格不能超过9999"
-subscription.purchase_limit_negative: "购买上限不能为负数"
-subscription.quota_negative: "总额度不能为负数"
-subscription.group_not_exists: "升级分组不存在"
-subscription.reset_cycle_gt_zero: "自定义重置周期需大于0秒"
-subscription.purchase_max: "已达到该套餐购买上限"
-subscription.invalid_id: "无效的订阅ID"
-subscription.invalid_user_id: "无效的用户ID"
-
-# Payment messages
-payment.not_configured: "当前管理员未配置支付信息"
-payment.method_not_exists: "支付方式不存在"
-payment.callback_error: "回调地址配置错误"
-payment.create_failed: "创建订单失败"
-payment.start_failed: "拉起支付失败"
-payment.amount_too_low: "套餐金额过低"
-payment.stripe_not_configured: "Stripe 未配置或密钥无效"
-payment.webhook_not_configured: "Webhook 未配置"
-payment.price_id_not_configured: "该套餐未配置 StripePriceId"
-payment.creem_not_configured: "该套餐未配置 CreemProductId"
-payment.compliance_required: "支付、兑换码、订阅计划和邀请返利功能已禁用。管理员需先确认合规声明后方可启用。"
-
-# Topup messages
-topup.not_provided: "未提供支付单号"
-topup.order_not_exists: "充值订单不存在"
-topup.order_status: "充值订单状态错误"
-topup.failed: "充值失败，请稍后重试"
-topup.invalid_quota: "无效的充值额度"
-
 # Channel messages
 channel.not_exists: "渠道不存在"
 channel.id_format_error: "渠道ID格式错误"
@@ -153,11 +108,6 @@ model.get_list_failed: "获取模型列表失败，请稍后重试"
 model.get_failed: "获取上游模型失败"
 model.reset_success: "重置模型倍率成功"
 
-# Vendor messages
-vendor.name_empty: "供应商名称不能为空"
-vendor.name_exists: "供应商名称已存在"
-vendor.id_missing: "缺少供应商 ID"
-
 # Group messages
 group.name_type_empty: "组名称和类型不能为空"
 group.name_exists: "组名称已存在"
@@ -169,7 +119,6 @@ twofa.user_id_empty: "用户ID不能为空"
 twofa.already_exists: "用户已存在2FA设置"
 twofa.record_id_empty: "2FA记录ID不能为空"
 twofa.code_invalid: "验证码或备用码不正确"
-
 
 # Setting messages
 setting.invalid_type: "无效的预警类型"
@@ -183,18 +132,6 @@ setting.gotify_token_empty: "Gotify令牌不能为空"
 setting.gotify_url_invalid: "无效的Gotify服务器地址"
 setting.url_must_http: "URL必须以http://或https://开头"
 setting.saved: "设置已更新"
-
-# Deployment messages (io.net)
-deployment.not_enabled: "io.net 模型部署功能未启用或 API 密钥缺失"
-deployment.id_required: "deployment ID 为必填项"
-deployment.container_id_required: "container ID 为必填项"
-deployment.name_empty: "deployment 名称不能为空"
-deployment.name_taken: "deployment 名称已被使用，请选择其他名称"
-deployment.hardware_id_required: "hardware_id 参数为必填项"
-deployment.hardware_invalid_id: "无效的 hardware_id 参数"
-deployment.api_key_required: "api_key 为必填项"
-deployment.invalid_payload: "无效的请求内容"
-deployment.not_found: "未找到容器详情"
 
 # Performance messages
 performance.disk_cache_cleared: "不活跃的磁盘缓存已清理"

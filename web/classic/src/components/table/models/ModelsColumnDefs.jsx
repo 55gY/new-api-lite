@@ -34,13 +34,6 @@ import {
 
 const { Text } = Typography;
 
-export const MODEL_COLUMN_KEYS = {
-  MODEL_NAME: 'model_name',
-  MAPPED: 'mapped',
-  CHANNELS: 'channels',
-  OPERATE: 'operate',
-};
-
 export const renderMappingColumn = (record, t) => {
   const mappings = Array.isArray(record.mappings) ? record.mappings : [];
   if (!record.mapped || mappings.length === 0) return null;

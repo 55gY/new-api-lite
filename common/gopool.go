@@ -19,7 +19,3 @@ func init() {
 		SysError(fmt.Sprintf("panic in gopool.RelayPool: %v", i))
 	})
 }
-
-func RelayCtxGo(ctx context.Context, f func()) {
-	relayGoPool.CtxGo(ctx, f)
-}

@@ -187,13 +187,6 @@ type AliImageParameters struct {
 	Seed             *int   `json:"seed,omitempty"`
 }
 
-func (p *AliImageParameters) PromptExtendValue() bool {
-	if p != nil && p.PromptExtend != nil {
-		return *p.PromptExtend
-	}
-	return false
-}
-
 type AliImageInput struct {
 	Prompt         string       `json:"prompt,omitempty"`
 	NegativePrompt string       `json:"negative_prompt,omitempty"`

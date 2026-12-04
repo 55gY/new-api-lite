@@ -34,18 +34,6 @@ func ensureEndpointSupportCache() {
 	rebuildEndpointSupportCache()
 }
 
-func InvalidateEndpointSupportCache() {
-	updateEndpointSupportLock.Lock()
-	defer updateEndpointSupportLock.Unlock()
-
-	modelSupportEndpointsLock.Lock()
-	defer modelSupportEndpointsLock.Unlock()
-
-	modelSupportEndpointTypes = make(map[string][]constant.EndpointType)
-	supportedEndpointMap = nil
-	lastEndpointSupportRefresh = time.Time{}
-}
-
 func GetModelSupportEndpointTypes(model string) []constant.EndpointType {
 	if model == "" {
 		return make([]constant.EndpointType, 0)

@@ -1,8 +1,6 @@
 package model
 
 import (
-	"time"
-
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -91,11 +89,4 @@ func DeletePerfMetricsBefore(cutoffTs int64) error {
 		return nil
 	}
 	return DB.Where("bucket_ts < ?", cutoffTs).Delete(&PerfMetric{}).Error
-}
-
-func PerfMetricStartTime(hours int) int64 {
-	if hours <= 0 {
-		hours = 24
-	}
-	return time.Now().Add(-time.Duration(hours) * time.Hour).Unix()
 }

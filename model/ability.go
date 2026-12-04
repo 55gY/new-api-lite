@@ -93,16 +93,6 @@ func GetModelChannels() ([]EnabledModelChannel, error) {
 	return channels, err
 }
 
-func GetEnabledModelChannels() ([]EnabledModelChannel, error) {
-	var channels []EnabledModelChannel
-	err := DB.Table("abilities").
-		Select("abilities.model, channels.id as channel_id, channels.name as channel_name, channels.type as channel_type, channels.model_mapping, abilities.status, abilities.enabled, abilities.test_status, abilities.test_time, abilities.response_time, abilities.test_error, abilities.test_response").
-		Joins("join channels on abilities.channel_id = channels.id").
-		Where("abilities.enabled = ? and channels.status = ?", true, common.ChannelStatusEnabled).
-		Scan(&channels).Error
-	return channels, err
-}
-
 func truncateAbilityTestText(text string) string {
 	text = strings.TrimSpace(text)
 	if len(text) <= abilityTestTextMaxLength {
@@ -113,25 +103,6 @@ func truncateAbilityTestText(text string) string {
 		return text
 	}
 	return string(runes[:abilityTestTextMaxLength])
-}
-
-func UpdateAbilityTestResult(channelId int, modelName string, status int, responseTime int, testError string, testResponse string) error {
-	modelName = strings.TrimSpace(modelName)
-	if channelId <= 0 || modelName == "" {
-		return nil
-	}
-	updates := map[string]interface{}{
-		"test_status":   status,
-		"test_time":     time.Now().Unix(),
-		"response_time": responseTime,
-		"test_error":    truncateAbilityTestText(testError),
-		"test_response": truncateAbilityTestText(testResponse),
-	}
-	err := DB.Model(&Ability{}).Where("channel_id = ? AND model = ?", channelId, modelName).Updates(updates).Error
-	if err == nil {
-		RefreshAutoCandidatesForChannel(channelId)
-	}
-	return err
 }
 
 func UpdateAbilityTestResultAndStatus(channelId int, modelName string, testStatus int, responseTime int, testError string, testResponse string, abilityStatus int) error {
@@ -335,12 +306,6 @@ func GetEnabledModels() []string {
 		Where("abilities.enabled = ? and channels.status = ?", true, common.ChannelStatusEnabled).
 		Distinct("abilities.model").Pluck("abilities.model", &models)
 	return appendMappedRequestModels(models, "")
-}
-
-func GetAllEnableAbilities() []Ability {
-	var abilities []Ability
-	DB.Find(&abilities, "enabled = ?", true)
-	return abilities
 }
 
 // IsModelConfiguredForGroups 检查模型是否在指定分组（为空表示全部的分

@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -679,10 +678,4 @@ func configBackupOptionCategory(key string) (string, bool) {
 	default:
 		return ConfigBackupCategorySystem, true
 	}
-}
-
-func SortedConfigBackupCategoryKeys() []string {
-	keys := append([]string(nil), configBackupCategoryOrder...)
-	sort.Strings(keys)
-	return keys
 }

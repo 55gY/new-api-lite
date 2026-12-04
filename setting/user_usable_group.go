@@ -65,13 +65,3 @@ func CheckUserUsableGroups(jsonStr string) error {
 	}
 	return nil
 }
-
-func GetUsableGroupDescription(groupName string) string {
-	userUsableGroupsMutex.RLock()
-	defer userUsableGroupsMutex.RUnlock()
-
-	if desc, ok := userUsableGroups[groupName]; ok {
-		return desc
-	}
-	return groupName
-}

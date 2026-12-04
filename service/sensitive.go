@@ -1,36 +1,10 @@
 package service
 
 import (
-	"errors"
 	"strings"
 
-	"github.com/55gY/new-api-lite/dto"
 	"github.com/55gY/new-api-lite/setting"
 )
-
-func CheckSensitiveMessages(messages []dto.Message) ([]string, error) {
-	if len(messages) == 0 {
-		return nil, nil
-	}
-
-	for _, message := range messages {
-		arrayContent := message.ParseContent()
-		for _, m := range arrayContent {
-			if m.Type == "image_url" {
-				// TODO: check image url
-				continue
-			}
-			// 检查 text 是否为空
-			if m.Text == "" {
-				continue
-			}
-			if ok, words := SensitiveWordContains(m.Text); ok {
-				return words, errors.New("sensitive words detected")
-			}
-		}
-	}
-	return nil, nil
-}
 
 func CheckSensitiveText(text string) (bool, []string) {
 	return SensitiveWordContains(text)

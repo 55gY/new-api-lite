@@ -1,14 +1,12 @@
 package model
 
 import (
-	"errors"
 	"sync"
 	"time"
 
 	"github.com/55gY/new-api-lite/common"
 
 	"github.com/bytedance/gopkg/util/gopool"
-	"gorm.io/gorm"
 )
 
 const (
@@ -80,16 +78,6 @@ func batchUpdate() {
 		}
 	}
 	common.SysLog("batch update finished")
-}
-
-func RecordExist(err error) (bool, error) {
-	if err == nil {
-		return true, nil
-	}
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return false, nil
-	}
-	return false, err
 }
 
 func shouldUpdateRedis(fromDB bool, err error) bool {

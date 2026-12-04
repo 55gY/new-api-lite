@@ -221,23 +221,6 @@ func GetTokenByIds(id int, userId int) (*Token, error) {
 	return &token, err
 }
 
-func GetTokenById(id int) (*Token, error) {
-	if id == 0 {
-		return nil, errors.New("id 为空！")
-	}
-	token := Token{Id: id}
-	var err error = nil
-	err = DB.First(&token, "id = ?", id).Error
-	if shouldUpdateRedis(true, err) {
-		gopool.Go(func() {
-			if err := cacheSetToken(token); err != nil {
-				common.SysLog("failed to update user status cache: " + err.Error())
-			}
-		})
-	}
-	return &token, err
-}
-
 func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
 	defer func() {
 		// Update Redis cache asynchronously on successful DB read
@@ -314,10 +297,6 @@ func (token *Token) Delete() (err error) {
 	return err
 }
 
-func (token *Token) IsModelLimitsEnabled() bool {
-	return token.ModelLimitsEnabled
-}
-
 func (token *Token) GetModelLimits() []string {
 	if token.ModelLimits == "" {
 		return []string{}
@@ -332,16 +311,6 @@ func (token *Token) GetModelLimitsMap() map[string]bool {
 		limitsMap[limit] = true
 	}
 	return limitsMap
-}
-
-func DisableModelLimits(tokenId int) error {
-	token, err := GetTokenById(tokenId)
-	if err != nil {
-		return err
-	}
-	token.ModelLimitsEnabled = false
-	token.ModelLimits = ""
-	return token.Update()
 }
 
 func DeleteTokenById(id int, userId int) (err error) {

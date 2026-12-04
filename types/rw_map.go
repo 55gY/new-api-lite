@@ -43,14 +43,6 @@ func (m *RWMap[K, V]) Set(key K, value V) {
 	m.data[key] = value
 }
 
-func (m *RWMap[K, V]) AddAll(other map[K]V) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
-	for k, v := range other {
-		m.data[k] = v
-	}
-}
-
 func (m *RWMap[K, V]) Clear() {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()

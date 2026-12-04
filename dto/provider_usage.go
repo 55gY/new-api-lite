@@ -57,10 +57,6 @@ func NewOpenAIChatProviderUsage(usage *Usage) *ProviderUsage {
 	return newOpenAIProviderUsage(ProviderUsageSourceOAIChat, usage)
 }
 
-func NewOpenAIResponsesProviderUsage(usage *Usage) *ProviderUsage {
-	return newOpenAIProviderUsage(ProviderUsageSourceOAIResponses, usage)
-}
-
 func newOpenAIProviderUsage(source string, usage *Usage) *ProviderUsage {
 	if !HasOpenAIUsageTokens(usage) {
 		return nil
@@ -105,21 +101,6 @@ func HasOpenAIUsageTokens(usage *Usage) bool {
 
 func NewGeminiChatProviderUsage(metadata *GeminiUsageMetadata) *ProviderUsage {
 	return newGeminiChatProviderUsage(metadata, false)
-}
-
-func NewEstimatedGeminiChatProviderUsage(usage *Usage) *ProviderUsage {
-	if usage == nil {
-		return nil
-	}
-	totalTokens := usage.TotalTokens
-	if totalTokens == 0 {
-		totalTokens = usage.PromptTokens + usage.CompletionTokens
-	}
-	return newGeminiChatProviderUsage(&GeminiUsageMetadata{
-		PromptTokenCount:     usage.PromptTokens,
-		CandidatesTokenCount: usage.CompletionTokens,
-		TotalTokenCount:      totalTokens,
-	}, true)
 }
 
 func newGeminiChatProviderUsage(metadata *GeminiUsageMetadata, estimated bool) *ProviderUsage {

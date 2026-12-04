@@ -126,20 +126,6 @@ func (e *NewAPIError) Error() string {
 	return e.Err.Error()
 }
 
-func (e *NewAPIError) ErrorWithStatusCode() string {
-	if e == nil {
-		return ""
-	}
-	msg := e.Error()
-	if e.StatusCode == 0 {
-		return msg
-	}
-	if msg == "" {
-		return fmt.Sprintf("status_code=%d", e.StatusCode)
-	}
-	return fmt.Sprintf("status_code=%d, %s", e.StatusCode, msg)
-}
-
 func (e *NewAPIError) MaskSensitiveError(upstreamURLs ...string) string {
 	if e == nil {
 		return ""
@@ -376,18 +362,6 @@ func IsSkipRetryError(err *NewAPIError) bool {
 func ErrOptionWithSkipRetry() NewAPIErrorOptions {
 	return func(e *NewAPIError) {
 		e.skipRetry = true
-	}
-}
-
-func ErrOptionWithNoRecordErrorLog() NewAPIErrorOptions {
-	return func(e *NewAPIError) {
-		e.recordErrorLog = common.GetPointer(false)
-	}
-}
-
-func ErrOptionWithStatusCode(statusCode int) NewAPIErrorOptions {
-	return func(e *NewAPIError) {
-		e.StatusCode = statusCode
 	}
 }
 

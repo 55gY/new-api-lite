@@ -256,12 +256,18 @@ func GetUserModels(c *gin.Context) {
 }
 
 func UpdateSelf(c *gin.Context) {
-	var user model.User
-	err := common.DecodeJson(c.Request.Body, &user)
+	// sidebar_modules 不属于 model.User 的字段，单独接收：用 *string 区分
+	// “请求里没传”（不碰 Setting 列）与“传了空串”（清空该项）。
+	var req struct {
+		model.User
+		SidebarModules *string `json:"sidebar_modules"`
+	}
+	err := common.DecodeJson(c.Request.Body, &req)
 	if err != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	user := req.User
 	if user.Password == "" {
 		user.Password = "$I_LOVE_U" // make Validator happy :)
 	}
@@ -280,10 +286,27 @@ func UpdateSelf(c *gin.Context) {
 		user.Password = "" // rollback to what it should be
 		cleanUser.Password = ""
 	}
-	updatePassword, err := checkUpdatePassword(user.OriginalPassword, user.Password, cleanUser.Id)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	// 只有要求改密码时才校验原密码：不改密码的请求（如只存 sidebar_modules）
+	// 不带 original_password，无条件校验会以“原密码错误”拦住所有此类请求。
+	var updatePassword bool
+	if user.Password != "" {
+		updatePassword, err = checkUpdatePassword(user.OriginalPassword, user.Password, cleanUser.Id)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	// sidebar_modules：读当前 Setting，只替换这一项再写回，其余 Setting 字段原样保留。
+	if req.SidebarModules != nil {
+		currentUser, err := model.GetUserById(cleanUser.Id, false)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		setting := currentUser.GetSetting()
+		setting.SidebarModules = *req.SidebarModules
+		currentUser.SetSetting(setting)
+		cleanUser.Setting = currentUser.Setting
 	}
 	if err := cleanUser.Update(updatePassword); err != nil {
 		common.ApiError(c, err)
@@ -334,46 +357,6 @@ func DeleteSelf(c *gin.Context) {
 		return
 	}
 	recordUserSecurityAudit(c, id, "user.account_delete", map[string]any{"username": user.Username, "id": id})
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
-}
-
-type emailBindRequest struct {
-	Email string `json:"email"`
-	Code  string `json:"code"`
-}
-
-func EmailBind(c *gin.Context) {
-	var req emailBindRequest
-	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
-		common.ApiError(c, errors.New("invalid request body"))
-		return
-	}
-	email := req.Email
-	code := req.Code
-	if !common.VerifyCodeWithKey(email, code, common.EmailVerificationPurpose) {
-		common.ApiErrorI18n(c, i18n.MsgUserVerificationCodeError)
-		return
-	}
-	session := sessions.Default(c)
-	id := session.Get("id")
-	user := model.User{
-		Id: id.(int),
-	}
-	err := user.FillUserById()
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	user.Email = email
-	// no need to check if this email already taken, because we have used verification code to check it
-	err = user.Update(false)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -480,12 +463,22 @@ func UpdateUserSetting(c *gin.Context) {
 		upstreamModelUpdateNotifyEnabled = *req.UpstreamModelUpdateNotifyEnabled
 	}
 
-	// 构建设置
-	settings := dto.UserSetting{
-		NotifyType:                       req.NotificationType,
-		UpstreamModelUpdateNotifyEnabled: upstreamModelUpdateNotifyEnabled,
-		RecordIpLog:                      req.RecordIpLog,
-	}
+	// 从现有配置出发按字段合并：只改通知设置管理的字段，请求不管理
+	// 的字段（SidebarModules、Language）原样保留，避免保存一次通知
+	// 设置就清空之前存好的侧栏/语言配置。
+	settings := existingSettings
+	settings.NotifyType = req.NotificationType
+	settings.UpstreamModelUpdateNotifyEnabled = upstreamModelUpdateNotifyEnabled
+	settings.RecordIpLog = req.RecordIpLog
+	// 先清空各通知渠道的专属字段，再按当前类型填入（与此前全新构建
+	// 的语义一致：切走的类型不留旧值）。
+	settings.WebhookUrl = ""
+	settings.WebhookSecret = ""
+	settings.NotificationEmail = ""
+	settings.BarkUrl = ""
+	settings.GotifyUrl = ""
+	settings.GotifyToken = ""
+	settings.GotifyPriority = 0
 
 	// 如果是webhook类型,添加webhook相关设置
 	if req.NotificationType == dto.NotifyTypeWebhook {

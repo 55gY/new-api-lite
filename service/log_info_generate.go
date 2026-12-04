@@ -158,16 +158,6 @@ func GenerateWssOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	return info
 }
 
-func GenerateAudioOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage) map[string]interface{} {
-	info := GenerateTextOtherInfo(ctx, relayInfo, 0)
-	info["audio"] = true
-	info["audio_input"] = usage.PromptTokensDetails.AudioTokens
-	info["audio_output"] = usage.CompletionTokenDetails.AudioTokens
-	info["text_input"] = usage.PromptTokensDetails.TextTokens
-	info["text_output"] = usage.CompletionTokenDetails.TextTokens
-	return info
-}
-
 func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, cacheTokens int,
 	cacheCreationTokens int, cacheCreationTokens5m int, cacheCreationTokens1h int) map[string]interface{} {
 	info := GenerateTextOtherInfo(ctx, relayInfo, cacheTokens)
@@ -180,10 +170,4 @@ func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 		info["cache_creation_tokens_1h"] = cacheCreationTokens1h
 	}
 	return info
-}
-
-func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo) map[string]interface{} {
-	other := make(map[string]interface{})
-	appendRequestPath(nil, relayInfo, other)
-	return other
 }

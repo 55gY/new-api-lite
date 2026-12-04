@@ -160,52 +160,6 @@ func ConvertRequestByID(c *gin.Context, info *relaycommon.RelayInfo, converter s
 	}
 }
 
-// ConvertResponseByID 是 AdvancedCustom adaptor 用的 mini 分发（响应侧）：
-// 按请求转换器 ID 把非流式 Responses 上游响应分发到 lite 已有转换器，
-// 返回转换后的响应（any，调用方按方向断言具体类型）与用量统计。
-//
-// 覆盖 2 个非流式响应方向（第二轮 Phase 2 Step 2.3）：
-//   - responses -> chat：ResponsesResponseToChatCompletionsResponse；
-//   - responses -> claude：ResponsesResponseToClaudeMessagesResponse。
-//
-// 其他转换器（非 Responses 源头、流式响应）返回
-// ErrConverterNotImplemented：流式响应方向走 ConvertStreamResponseByID
-// （Phase 3）。各转换函数均不使用 gin.Context（仅透传），c 传 nil 亦可。
-func ConvertResponseByID(c *gin.Context, converter string, response any, id string) (any, *dto.Usage, error) {
-	_ = c
-	converter = strings.TrimSpace(converter)
-	switch converter {
-	case ConverterOpenAIResponsesToOpenAIChat:
-		resp, err := asResponsesResponse(response, converter)
-		if err != nil {
-			return nil, nil, err
-		}
-		return oairesponses.ResponsesResponseToChatCompletionsResponse(resp, id)
-	case ConverterOpenAIResponsesToClaudeMessages:
-		resp, err := asResponsesResponse(response, converter)
-		if err != nil {
-			return nil, nil, err
-		}
-		return oairesponses.ResponsesResponseToClaudeMessagesResponse(resp)
-	default:
-		return nil, nil, fmt.Errorf("%w: %s", ErrConverterNotImplemented, converter)
-	}
-}
-
-func asResponsesResponse(response any, converter string) (*dto.OpenAIResponsesResponse, error) {
-	switch resp := response.(type) {
-	case dto.OpenAIResponsesResponse:
-		return &resp, nil
-	case *dto.OpenAIResponsesResponse:
-		if resp == nil {
-			return nil, fmt.Errorf("converter %q received nil OpenAI Responses response", converter)
-		}
-		return resp, nil
-	default:
-		return nil, fmt.Errorf("converter %q expects OpenAI Responses response, got %T", converter, response)
-	}
-}
-
 func asResponsesRequest(request any, converter string) (*dto.OpenAIResponsesRequest, error) {
 	switch req := request.(type) {
 	case dto.OpenAIResponsesRequest:

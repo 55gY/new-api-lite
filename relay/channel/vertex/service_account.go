@@ -167,11 +167,6 @@ func createSignedJWT(email, privateKeyPEM string) (string, error) {
 	return signedToken, nil
 }
 
-func AcquireAccessToken(creds Credentials, proxy string) (string, error) {
-	token, _, err := requestAccessToken(creds, proxy)
-	return token, err
-}
-
 // requestAccessToken 为 service account 签 JWT 并换取 access token，
 // 同时返回 Google 给出的有效期。
 func requestAccessToken(creds Credentials, proxy string) (string, time.Duration, error) {
