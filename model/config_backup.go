@@ -177,11 +177,11 @@ func ConfigBackupCategories() ([]ConfigBackupCategoryInfo, error) {
 		case ConfigBackupCategoryOperation:
 			info.Name, info.Description = "运营设置", "运营、监控、Token 上限和渠道亲和配置"
 		case ConfigBackupCategoryConsole:
-			info.Name, info.Description = "控制台内容", "公告、FAQ、导航和控制台展示配置"
+			info.Name, info.Description = "控制台内容", "控制台展示配置"
 		case ConfigBackupCategoryPerformance:
 			info.Name, info.Description = "性能设置", "性能、指标和缓存策略配置"
 		case ConfigBackupCategorySecurity:
-			info.Name, info.Description = "安全设置", "SSRF、隐私协议和安全策略配置"
+			info.Name, info.Description = "安全设置", "SSRF 和安全策略配置"
 		case ConfigBackupCategoryCredentials:
 			info.Name, info.Description, info.Sensitive = "敏感凭据", "SMTP、Turnstile、Worker 等密钥和连接配置", true
 		case ConfigBackupCategoryChannels:
@@ -566,6 +566,10 @@ func validateConfigurationBackupOptions(options map[string]string, selected map[
 	validKeys := currentOptionSnapshot()
 	values := make(map[string]string, len(options))
 	for key, value := range options {
+		if isLegacyLiteOptionKey(key) {
+			// 旧备份含已删除设置的键：跳过该键，不整包拒绝（20261207-03）。
+			continue
+		}
 		category, ok := configBackupOptionCategory(key)
 		if !ok {
 			return nil, fmt.Errorf("备份包含当前版本不支持的配置项: %s", key)
@@ -669,11 +673,11 @@ func configBackupOptionCategory(key string) (string, bool) {
 		return ConfigBackupCategoryModel, true
 	case strings.HasPrefix(key, "console_setting."):
 		return ConfigBackupCategoryConsole, true
-	case strings.HasPrefix(key, "performance_setting."), strings.HasPrefix(key, "perf_metrics_setting."), key == "StreamCacheQueueLength":
+	case strings.HasPrefix(key, "performance_setting."), strings.HasPrefix(key, "perf_metrics_setting."):
 		return ConfigBackupCategoryPerformance, true
-	case strings.HasPrefix(key, "fetch_setting."), strings.HasPrefix(key, "legal."):
+	case strings.HasPrefix(key, "fetch_setting."):
 		return ConfigBackupCategorySecurity, true
-	case strings.HasPrefix(key, "general_setting."), strings.HasPrefix(key, "monitor_setting."), strings.HasPrefix(key, "token_setting."), strings.HasPrefix(key, "channel_affinity_setting."), strings.HasPrefix(key, "Automatic"), key == "ChannelDisableThreshold", key == "RetryTimes", key == "UserUsableGroups", key == "CheckSensitiveEnabled", key == "CheckSensitiveOnPromptEnabled", key == "StopOnSensitiveEnabled", key == "SensitiveWords":
+	case strings.HasPrefix(key, "general_setting."), strings.HasPrefix(key, "monitor_setting."), strings.HasPrefix(key, "token_setting."), strings.HasPrefix(key, "channel_affinity_setting."), strings.HasPrefix(key, "Automatic"), key == "ChannelDisableThreshold", key == "RetryTimes", key == "CheckSensitiveEnabled", key == "CheckSensitiveOnPromptEnabled", key == "SensitiveWords":
 		return ConfigBackupCategoryOperation, true
 	default:
 		return ConfigBackupCategorySystem, true

@@ -6,22 +6,13 @@ import (
 	"github.com/55gY/new-api-lite/common"
 	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/model"
-	"github.com/55gY/new-api-lite/setting"
 	"github.com/stretchr/testify/require"
 )
 
-// 18 号回归：GetUserModels 取的模型范围来自 token/channel 维度的可用组配置
-// （setting.UserUsableGroups），不再依赖 users 表的 group 列；vip 默认值
-// 剥离后，默认配置里只有 default 组。
-func TestGetUserModelsFollowsUsableGroupsSetting(t *testing.T) {
+// 20261207-03 回归：GetUserModels 改接全组模型（model.GetEnabledModels），
+// 不再按 UserUsableGroups 配置过滤，非 default 组渠道模型也出现。
+func TestGetUserModelsReturnsAllGroupModels(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
-
-	originalGroups, err := common.Marshal(setting.GetUserUsableGroupsCopy())
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(string(originalGroups)))
-	})
-	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"默认分组"}`))
 
 	require.NoError(t, db.Create(&model.User{
 		Id:       2001,
@@ -61,35 +52,14 @@ func TestGetUserModelsFollowsUsableGroupsSetting(t *testing.T) {
 		Enabled:   true,
 	}).Error)
 
-	callGetUserModels := func() []string {
-		t.Helper()
-		ctx, recorder := newAuthenticatedContext(t, "GET", "/api/user/models", nil, 2001)
-		GetUserModels(ctx)
-		resp := decodeAPIResponse(t, recorder)
-		require.True(t, resp.Success, "GetUserModels 应成功，message=%q", resp.Message)
-		var models []string
-		require.NoError(t, common.Unmarshal(resp.Data, &models))
-		return models
-	}
-
-	// 默认配置只有 default 组：只返回 default 组的模型。
-	models := callGetUserModels()
-	require.Contains(t, models, "group-strip-default-model")
-	require.NotContains(t, models, "group-strip-vip-model")
-
-	// 把 vip 加进可用组配置后，vip 组的模型随之出现。
-	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"默认分组","vip":"vip分组"}`))
-	models = callGetUserModels()
+	ctx, recorder := newAuthenticatedContext(t, "GET", "/api/user/models", nil, 2001)
+	GetUserModels(ctx)
+	resp := decodeAPIResponse(t, recorder)
+	require.True(t, resp.Success, "GetUserModels 应成功，message=%q", resp.Message)
+	var models []string
+	require.NoError(t, common.Unmarshal(resp.Data, &models))
 	require.Contains(t, models, "group-strip-default-model")
 	require.Contains(t, models, "group-strip-vip-model")
-}
-
-// 18 号回归：可用组默认值只剩 default，vip 默认值已剥离。
-func TestUsableGroupsDefaultHasNoVip(t *testing.T) {
-	groups := setting.GetUserUsableGroupsCopy()
-	require.Contains(t, groups, "default")
-	_, hasVip := groups["vip"]
-	require.False(t, hasVip, "可用组默认值不应再含 vip，当前为 %v", groups)
 }
 
 // 18 号回归：渠道测试没有 token，取不到 token 的 group，上下文里的分组

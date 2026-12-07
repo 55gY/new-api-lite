@@ -30,10 +30,10 @@ func openLogExportTestDB(t *testing.T) {
 func seedLogExportTestDB(t *testing.T) {
 	t.Helper()
 	logs := []*Log{
-		{UserId: 1, Username: "alice", CreatedAt: 1000, Type: LogTypeUsage, ModelName: "gpt-4", TokenName: "tok-a", PromptTokens: 10, CompletionTokens: 5},
-		{UserId: 1, Username: "alice", CreatedAt: 2000, Type: LogTypeUsage, ModelName: "gpt-4", TokenName: "tok-a", PromptTokens: 20, CompletionTokens: 5},
-		{UserId: 2, Username: "bob", CreatedAt: 3000, Type: LogTypeError, ModelName: "claude", TokenName: "tok-b"},
-		{UserId: 1, Username: "alice", CreatedAt: 4000, Type: LogTypeUsage, ModelName: "gemini", TokenName: "tok-a", PromptTokens: 1, CompletionTokens: 1},
+		{UserId: 1, CreatedAt: 1000, Type: LogTypeUsage, ModelName: "gpt-4", TokenName: "tok-a", PromptTokens: 10, CompletionTokens: 5},
+		{UserId: 1, CreatedAt: 2000, Type: LogTypeUsage, ModelName: "gpt-4", TokenName: "tok-a", PromptTokens: 20, CompletionTokens: 5},
+		{UserId: 2, CreatedAt: 3000, Type: LogTypeError, ModelName: "claude", TokenName: "tok-b"},
+		{UserId: 1, CreatedAt: 4000, Type: LogTypeUsage, ModelName: "gemini", TokenName: "tok-a", PromptTokens: 1, CompletionTokens: 1},
 	}
 	for _, log := range logs {
 		require.NoError(t, LOG_DB.Create(log).Error)
@@ -64,7 +64,7 @@ func TestStreamExportLogs(t *testing.T) {
 	// 按类型过滤。
 	got = collectExportLogs(t, LogExportFilter{Type: LogTypeError}, true, 0)
 	require.Len(t, got, 1)
-	require.Equal(t, "bob", got[0].Username)
+	require.Equal(t, 2, got[0].UserId)
 
 	// 按模型名过滤。
 	got = collectExportLogs(t, LogExportFilter{ModelName: "gpt-4"}, true, 0)
@@ -83,7 +83,7 @@ func TestStreamExportLogs(t *testing.T) {
 	}
 	got = collectExportLogs(t, LogExportFilter{}, false, 2)
 	require.Len(t, got, 1)
-	require.Equal(t, "bob", got[0].Username)
+	require.Equal(t, 2, got[0].UserId)
 
 	// 无匹配时返回空，不报错。
 	got = collectExportLogs(t, LogExportFilter{ModelName: "不存在的模型"}, true, 0)

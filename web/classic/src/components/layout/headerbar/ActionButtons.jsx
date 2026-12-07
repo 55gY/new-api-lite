@@ -18,12 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import NewYearButton from './NewYearButton';
 import ThemeToggle from './ThemeToggle';
 import UserArea from './UserArea';
 
 const ActionButtons = ({
-  isNewYear,
   theme,
   onThemeToggle,
   userState,
@@ -35,8 +33,6 @@ const ActionButtons = ({
 }) => {
   return (
     <div className='flex items-center gap-2 md:gap-3'>
-      <NewYearButton isNewYear={isNewYear} />
-
       <ThemeToggle theme={theme} onThemeToggle={onThemeToggle} t={t} />
 
       <UserArea

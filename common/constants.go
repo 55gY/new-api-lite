@@ -19,9 +19,8 @@ var Logo = ""
 // var ChatLink = ""
 // var ChatLink2 = ""
 var DataExportEnabled = true
-var DataExportInterval = 5         // unit: minute
-var DataExportDefaultTime = "day"  // unit: day
-var DefaultCollapseSidebar = false // default value of collapse sidebar
+var DataExportInterval = 5        // unit: minute
+var DataExportDefaultTime = "day" // unit: day
 
 // Any options with "Secret", "Token" in its key won't be return by GetOptions
 
@@ -33,22 +32,8 @@ var OptionMapRWMutex sync.RWMutex
 
 var ItemsPerPage = 10
 
-var PasswordLoginEnabled = true
 var TurnstileCheckEnabled = false
 
-var EmailDomainRestrictionEnabled = false // 是否启用邮箱域名限制
-var EmailAliasRestrictionEnabled = false  // 是否启用邮箱别名限制
-var EmailDomainWhitelist = []string{
-	"gmail.com",
-	"163.com",
-	"126.com",
-	"qq.com",
-	"outlook.com",
-	"hotmail.com",
-	"icloud.com",
-	"yahoo.com",
-	"foxmail.com",
-}
 var EmailLoginAuthServerList = []string{
 	"smtp.sendcloud.net",
 	"smtp.azurecomm.net",

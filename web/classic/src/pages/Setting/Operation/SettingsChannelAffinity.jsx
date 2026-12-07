@@ -77,10 +77,7 @@ const CONTEXT_KEY_PRESETS = [
   { key: 'id', label: 'id（用户 ID）' },
   { key: 'token_id', label: 'token_id' },
   { key: 'token_key', label: 'token_key' },
-  { key: 'token_group', label: 'token_group' },
-  { key: 'group', label: 'group（using_group）' },
   { key: 'username', label: 'username' },
-  { key: 'user_group', label: 'user_group' },
   { key: 'user_email', label: 'user_email' },
   { key: 'specific_channel_id', label: 'specific_channel_id' },
 ];

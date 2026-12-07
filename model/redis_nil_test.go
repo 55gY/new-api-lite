@@ -72,16 +72,6 @@ func TestGetUserCacheNilRedisDeletedUserStillRecordNotFound(t *testing.T) {
 	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
 
-func TestGetUsernameByIdNilRedisFallsBackToDB(t *testing.T) {
-	openRedisNilTestDB(t)
-	require.NoError(t, DB.Create(&User{Id: 1, Username: "alice", Status: common.UserStatusEnabled}).Error)
-
-	username, err := GetUsernameById(1, false)
-	require.NoError(t, err)
-	require.Equal(t, "alice", username)
-	time.Sleep(200 * time.Millisecond)
-}
-
 func TestValidateUserTokenExpiredNilRedisPersistsStatus(t *testing.T) {
 	openRedisNilTestDB(t)
 	require.NoError(t, DB.Create(&Token{Key: "sk-expired", UserId: 1, Name: "k", Status: common.TokenStatusEnabled, ExpiredTime: common.GetTimestamp() - 10}).Error)
@@ -101,7 +91,6 @@ func TestInvalidateUserTokensCacheNilRedis(t *testing.T) {
 	require.NoError(t, DB.Create(&Token{Key: "sk-b", UserId: 1, Name: "b", Status: common.TokenStatusEnabled}).Error)
 
 	require.NoError(t, InvalidateUserTokensCache(1))
-	require.NoError(t, InvalidateUserCache(1))
 }
 
 func TestBatchDeleteTokensNilRedis(t *testing.T) {

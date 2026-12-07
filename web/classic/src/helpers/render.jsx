@@ -60,7 +60,7 @@ import {
   Key,
   BarChart3,
   Layers,
-  User,
+  ScrollText,
   Settings,
   CircleUser,
   Package,
@@ -90,9 +90,8 @@ export function getLucideIcon(key, selected = false) {
       return <BarChart3 {...commonProps} color={iconColor} />;
     case 'channel':
       return <Layers {...commonProps} color={iconColor} />;
-    case 'user':
-    case 'personal':
-      return <User {...commonProps} color={iconColor} />;
+    case 'audit':
+      return <ScrollText {...commonProps} color={iconColor} />;
     case 'models':
       return <Package {...commonProps} color={iconColor} />;
     case 'setting':

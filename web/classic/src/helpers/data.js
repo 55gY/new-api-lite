@@ -29,10 +29,6 @@ export function setStatusData(data) {
       data.data_export_default_time || 'day',
     );
   }
-  localStorage.setItem(
-    'default_collapse_sidebar',
-    data.default_collapse_sidebar,
-  );
   localStorage.removeItem('enable_drawing');
   localStorage.removeItem('chats');
   localStorage.removeItem('mj_notify_enabled');

@@ -37,11 +37,9 @@ const (
 
 // User related messages
 const (
-	MsgUserPasswordLoginDisabled   = "user.password_login_disabled"
 	MsgUserUsernameOrPasswordError = "user.username_or_password_error"
 	MsgUserSessionSaveFailed       = "user.session_save_failed"
 	MsgUserRequire2FA              = "user.require_2fa"
-	MsgUserCannotDeleteRootUser    = "user.cannot_delete_root_user"
 )
 
 // Setting related messages

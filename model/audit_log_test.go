@@ -29,16 +29,16 @@ func openAuditLogTestDB(t *testing.T) {
 func TestRecordAuditLogAndGetAuditLogs(t *testing.T) {
 	openAuditLogTestDB(t)
 	RecordAuditLog(nil, AuditLog{
-		UserId: 7, Username: "alice", ActorRole: common.RoleAdminUser,
+		UserId: 7, ActorRole: common.RoleAdminUser,
 		Category: AuditCategoryOperation, Action: "channel.create",
 		Content: "Created channel demo (type 1, count 1)",
 		Other: AuditOther{
 			Op:        &AuditOperation{Action: "channel.create", Params: AuditFields{"name": "demo"}},
-			AdminInfo: &AuditAdminInfo{AdminID: 7, AdminUsername: "alice", AdminRole: common.RoleAdminUser},
+			AdminInfo: &AuditAdminInfo{AdminID: 7, AdminRole: common.RoleAdminUser},
 		},
 		Success: true,
 	})
-	RecordLoginLog(7, common.RoleAdminUser, "alice", "Logged in successfully via password", "127.0.0.1", "login", map[string]any{"method": "password"}, AuditOther{LoginMethod: "password"})
+	RecordLoginLog(7, common.RoleAdminUser, "Logged in successfully via password", "127.0.0.1", "login", map[string]any{"method": "password"}, AuditOther{LoginMethod: "password"})
 
 	logs, total, err := GetAuditLogs(AuditLogFilter{}, 0, 10, common.RoleRootUser)
 	require.NoError(t, err)

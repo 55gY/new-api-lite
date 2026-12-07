@@ -9,8 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// UpdateSelf 侧栏保存回归测试：PUT /api/user/self 带 sidebar_modules 时，
-// 后端必须把该值写进 users.setting（dto.UserSetting 的 JSON），保存后重读能读回。
+// UpdateSelf 回归测试：不改密码的请求不得动 Setting，改密码必须校验原密码。
 func setupUpdateSelfTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
@@ -54,46 +53,11 @@ func reloadUpdateSelfUser(t *testing.T, id int) *model.User {
 	return user
 }
 
-func TestUpdateSelfPersistsSidebarModules(t *testing.T) {
-	db := setupUpdateSelfTestDB(t)
-	seededSetting := dto.UserSetting{
-		NotifyType:        "email",
-		NotificationEmail: "a@b.c",
-	}
-	user := seedUpdateSelfUser(t, db, true, seededSetting)
-	originalPasswordHash := user.Password
-
-	sidebarJSON := `{"chat":{"enabled":false,"playground":true},"console":{"enabled":true}}`
-	ctx, recorder := newAuthenticatedContext(t, "PUT", "/api/user/self", map[string]any{
-		"sidebar_modules": sidebarJSON,
-	}, user.Id)
-	UpdateSelf(ctx)
-
-	resp := decodeAPIResponse(t, recorder)
-	if !resp.Success {
-		t.Fatalf("sidebar-only UpdateSelf should succeed, got success=false message=%q", resp.Message)
-	}
-
-	reloaded := reloadUpdateSelfUser(t, user.Id)
-	setting := reloaded.GetSetting()
-	if setting.SidebarModules != sidebarJSON {
-		t.Fatalf("sidebar_modules not persisted: got %q, want %q", setting.SidebarModules, sidebarJSON)
-	}
-	// 其余 Setting 字段原样保留
-	if setting.NotifyType != "email" || setting.NotificationEmail != "a@b.c" {
-		t.Fatalf("other setting fields changed: notify_type=%q email=%q", setting.NotifyType, setting.NotificationEmail)
-	}
-	// 密码路径不动：哈希原样
-	if reloaded.Password != originalPasswordHash {
-		t.Fatalf("password hash changed by sidebar-only request")
-	}
-}
-
-func TestUpdateSelfWithoutSidebarModulesKeepsSetting(t *testing.T) {
+func TestUpdateSelfKeepsSetting(t *testing.T) {
 	db := setupUpdateSelfTestDB(t)
 	user := seedUpdateSelfUser(t, db, true, dto.UserSetting{
-		NotifyType:     "email",
-		SidebarModules: `{"chat":{"enabled":true}}`,
+		NotifyType:        "email",
+		NotificationEmail: "a@b.c",
 	})
 
 	ctx, recorder := newAuthenticatedContext(t, "PUT", "/api/user/self", map[string]any{
@@ -103,15 +67,15 @@ func TestUpdateSelfWithoutSidebarModulesKeepsSetting(t *testing.T) {
 
 	resp := decodeAPIResponse(t, recorder)
 	if !resp.Success {
-		t.Fatalf("UpdateSelf without sidebar_modules should succeed, got success=false message=%q", resp.Message)
+		t.Fatalf("UpdateSelf should succeed, got success=false message=%q", resp.Message)
 	}
 
 	reloaded := reloadUpdateSelfUser(t, user.Id)
 	if reloaded.DisplayName != "NewName" {
 		t.Fatalf("display_name not updated: got %q", reloaded.DisplayName)
 	}
-	if reloaded.GetSetting().SidebarModules != `{"chat":{"enabled":true}}` {
-		t.Fatalf("sidebar_modules changed by request without sidebar_modules: got %q", reloaded.GetSetting().SidebarModules)
+	if setting := reloaded.GetSetting(); setting.NotifyType != "email" || setting.NotificationEmail != "a@b.c" {
+		t.Fatalf("setting changed by UpdateSelf: got %+v", setting)
 	}
 }
 

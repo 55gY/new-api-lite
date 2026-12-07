@@ -90,7 +90,6 @@ func finishAdminAudit(c *gin.Context, writer *auditResponseWriter) {
 	}
 
 	operatorId := c.GetInt("id")
-	operatorName := c.GetString("username")
 	operatorRole := c.GetInt("role")
 	ip := c.ClientIP()
 	status := writer.Status()
@@ -118,10 +117,9 @@ func finishAdminAudit(c *gin.Context, writer *auditResponseWriter) {
 	content := method + " " + route
 
 	adminInfo := &model.AuditAdminInfo{
-		AdminID:       operatorId,
-		AdminUsername: operatorName,
-		AdminRole:     operatorRole,
-		AuthMethod:    auditAuthMethod(c),
+		AdminID:    operatorId,
+		AdminRole:  operatorRole,
+		AuthMethod: auditAuthMethod(c),
 	}
 	auditInfo := &model.AuditRequestInfo{
 		Method:  method,
@@ -192,7 +190,7 @@ func TokenOperationAudit() gin.HandlerFunc {
 		}
 		common.SetContextKey(c, constant.ContextKeyTokenAuditParams, params)
 		entry := model.AuditLog{
-			UserId: c.GetInt("id"), Username: c.GetString("username"), ActorRole: c.GetInt("role"),
+			UserId: c.GetInt("id"), ActorRole: c.GetInt("role"),
 			Category: model.AuditCategorySecurity, Action: action, Content: content,
 			Other: model.AuditOther{Op: &model.AuditOperation{Action: action, Params: params}},
 		}

@@ -444,12 +444,11 @@ const ConfigBackupSetting = () => {
     }
     if (
       key.startsWith('performance_setting.') ||
-      key.startsWith('perf_metrics_setting.') ||
-      key === 'StreamCacheQueueLength'
+      key.startsWith('perf_metrics_setting.')
     ) {
       return 'performance';
     }
-    if (key.startsWith('fetch_setting.') || key.startsWith('legal.')) {
+    if (key.startsWith('fetch_setting.')) {
       return 'security';
     }
     if (
@@ -460,10 +459,8 @@ const ConfigBackupSetting = () => {
       key.startsWith('Automatic') ||
       key === 'ChannelDisableThreshold' ||
       key === 'RetryTimes' ||
-      key === 'UserUsableGroups' ||
       key === 'CheckSensitiveEnabled' ||
       key === 'CheckSensitiveOnPromptEnabled' ||
-      key === 'StopOnSensitiveEnabled' ||
       key === 'SensitiveWords'
     ) {
       return 'operation';

@@ -27,17 +27,23 @@ func TestGetStatusExposesCoreLiteContractFields(t *testing.T) {
 	for _, key := range []string{
 		"version",
 		"system_name",
-		"password_login_enabled",
 		"enable_data_export",
 	} {
 		require.Containsf(t, response.Data, key, "core Lite field %q must be public", key)
 	}
 
-	// 注册已随多用户收尾移除：以下字段不得再出现在公开状态里。
+	// 注册已随多用户收尾移除、残留设置已全清：以下字段不得再出现在公开状态里。
 	for _, key := range []string{
 		"register_enabled",
 		"password_register_enabled",
 		"email_verification",
+		"password_login_enabled",
+		"default_collapse_sidebar",
+		"default_use_auto_group",
+		"log_export_enabled",
+		"HeaderNavModules",
+		"user_agreement_enabled",
+		"privacy_policy_enabled",
 	} {
 		require.NotContainsf(t, response.Data, key, "removed registration field %q must stay private", key)
 	}

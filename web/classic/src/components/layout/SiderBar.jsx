@@ -32,7 +32,6 @@ import SkeletonWrapper from './components/SkeletonWrapper';
 import { Nav, Divider, Button } from '@douyinfe/semi-ui';
 
 const routerMap = {
-  home: '/',
   channel: '/console/channel',
   models: '/console/models',
   token: '/console/token',
@@ -41,7 +40,6 @@ const routerMap = {
   setting: '/console/setting',
   detail: '/console',
   playground: '/console/playground',
-  personal: '/console/personal',
 };
 
 const SiderBar = ({ onNavigate = () => {} }) => {
@@ -56,7 +54,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
 
   const showSkeleton = useMinimumLoadingTime(sidebarLoading, 200);
 
-  const [selectedKeys, setSelectedKeys] = useState(['home']);
+  const [selectedKeys, setSelectedKeys] = useState(['detail']);
   const [openedKeys, setOpenedKeys] = useState([]);
   const location = useLocation();
 
@@ -91,23 +89,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
 
     return filteredItems;
   }, [dataExportEnabled, t, isModuleVisible]);
-
-  const financeItems = useMemo(() => {
-    const items = [
-      {
-        text: t('个人设置'),
-        itemKey: 'personal',
-      },
-    ];
-
-    // 根据配置过滤项目
-    const filteredItems = items.filter((item) => {
-      const configVisible = isModuleVisible('personal', item.itemKey);
-      return configVisible;
-    });
-
-    return filteredItems;
-  }, [t, isModuleVisible]);
 
   const adminItems = useMemo(() => {
     const items = [
@@ -336,19 +317,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
                   <div className='sidebar-group-label'>{t('控制台')}</div>
                 )}
                 {workspaceItems.map((item) => renderNavItem(item))}
-              </div>
-            </>
-          )}
-
-          {/* 个人中心区域 */}
-          {hasSectionVisibleModules('personal') && (
-            <>
-              <Divider className='sidebar-divider' />
-              <div>
-                {!collapsed && (
-                  <div className='sidebar-group-label'>{t('个人中心')}</div>
-                )}
-                {financeItems.map((item) => renderNavItem(item))}
               </div>
             </>
           )}

@@ -8,7 +8,6 @@ import (
 	"github.com/55gY/new-api-lite/constant"
 	"github.com/55gY/new-api-lite/logger"
 	"github.com/55gY/new-api-lite/model"
-	"github.com/55gY/new-api-lite/setting"
 	"github.com/55gY/new-api-lite/setting/console_setting"
 	"github.com/55gY/new-api-lite/setting/operation_setting"
 	"github.com/55gY/new-api-lite/setting/system_setting"
@@ -22,8 +21,6 @@ func GetStatus(c *gin.Context) {
 	common.OptionMapRWMutex.RLock()
 	defer common.OptionMapRWMutex.RUnlock()
 
-	legalSetting := system_setting.GetLegalSettings()
-
 	data := gin.H{
 		"version":                  common.Version,
 		"start_time":               common.StartTime,
@@ -36,22 +33,15 @@ func GetStatus(c *gin.Context) {
 		"turnstile_site_key":       common.TurnstileSiteKey,
 		"enable_batch_update":      common.BatchUpdateEnabled,
 		"enable_data_export":       common.DataExportEnabled,
-		"log_export_enabled":       operation_setting.GetLogSetting().UserExportEnabled,
 		"log_max_range_days":       operation_setting.GetLogSetting().MaxRangeDays,
 		"data_export_default_time": common.DataExportDefaultTime,
-		"default_collapse_sidebar": common.DefaultCollapseSidebar,
-		"password_login_enabled":   common.PasswordLoginEnabled,
-		"default_use_auto_group":   setting.DefaultUseAutoGroup,
 
 		"api_info_enabled": cs.ApiInfoEnabled,
 
 		// 模块管理配置
-		"HeaderNavModules":    common.OptionMap["HeaderNavModules"],
 		"SidebarModulesAdmin": common.OptionMap["SidebarModulesAdmin"],
 
-		"setup":                  constant.Setup,
-		"user_agreement_enabled": legalSetting.UserAgreement != "",
-		"privacy_policy_enabled": legalSetting.PrivacyPolicy != "",
+		"setup": constant.Setup,
 	}
 
 	// 根据启用状态注入可选内容
@@ -62,22 +52,6 @@ func GetStatus(c *gin.Context) {
 		"success": true,
 		"message": "",
 		"data":    data,
-	})
-}
-
-func GetUserAgreement(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    system_setting.GetLegalSettings().UserAgreement,
-	})
-}
-
-func GetPrivacyPolicy(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    system_setting.GetLegalSettings().PrivacyPolicy,
 	})
 }
 

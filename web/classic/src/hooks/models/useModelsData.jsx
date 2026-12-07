@@ -652,22 +652,36 @@ export const useModelsData = () => {
     }
     batchTestingRef.current = true;
     setIsBatchTesting(true);
-    // 分块并发：按 BATCH_TEST_CONCURRENCY 切分，批内 Promise.allSettled；
-    // testItem 本身 try/catch 且随完成实时写 modelTestResults，单项失败
-    // 不中断其他项；testItem 的 finally 里仍有 fetchModels()（幂等读刷新，
-    // 并发下重叠调用无害，保持原样）。
-    for (let i = 0; i < items.length; i += BATCH_TEST_CONCURRENCY) {
-      // 每批开始前检查停止标志：置 false 后不再领新任务，在途的跑完即停。
-      if (!batchTestingRef.current) break;
-      const batch = items.slice(i, i + BATCH_TEST_CONCURRENCY);
-      await Promise.allSettled(
-        batch.map((item) => testItem(item, selectedEndpointType, isStreamTest)),
-      );
-      if (!batchTestingRef.current) break;
-      // 批间短暂延迟，避免突发请求压垮上游/服务端（与渠道批量测试一致）。
-      if (i + BATCH_TEST_CONCURRENCY < items.length) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+    // 渠道感知调度：跨渠道最多 BATCH_TEST_CONCURRENCY 并发，同一渠道同时
+    // 只测一个模型，避免同渠道并发触发限流误判测试失败；某项完成后从队列
+    // 里补进渠道空闲的待测项。testItem 本身 try/catch 且随完成实时写
+    // modelTestResults，单项失败不中断其他项；testItem 的 finally 里仍有
+    // fetchModels()（幂等读刷新，并发下重叠调用无害，保持原样）。
+    const queue = [...items];
+    const busyChannels = new Set();
+    const inFlight = new Set();
+    const startNext = () => {
+      // 停止标志置 false 后不再领新任务，在途的跑完即停。
+      while (batchTestingRef.current && inFlight.size < BATCH_TEST_CONCURRENCY) {
+        const idx = queue.findIndex((item) => !busyChannels.has(item.channelId));
+        if (idx === -1) break;
+        const [item] = queue.splice(idx, 1);
+        busyChannels.add(item.channelId);
+        const task = (async () => {
+          try {
+            await testItem(item, selectedEndpointType, isStreamTest);
+          } finally {
+            busyChannels.delete(item.channelId);
+            inFlight.delete(task);
+            startNext();
+          }
+        })();
+        inFlight.add(task);
       }
+    };
+    startNext();
+    while (inFlight.size > 0) {
+      await Promise.allSettled([...inFlight]);
     }
     batchTestingRef.current = false;
     setIsBatchTesting(false);

@@ -33,9 +33,7 @@ export default function GeneralSettings(props) {
   const [loading, setLoading] = useState(false);
   const [inputs, setInputs] = useState({
     RetryTimes: '',
-    DefaultCollapseSidebar: false,
     'token_setting.max_user_tokens': 1000,
-    UserUsableGroups: '{}',
   });
   const refForm = useRef();
   const [inputsRow, setInputsRow] = useState(inputs);
@@ -101,7 +99,7 @@ export default function GeneralSettings(props) {
           getFormApi={(formAPI) => (refForm.current = formAPI)}
           style={{ marginBottom: 15 }}
         >
-          <Form.Section text={t('通用设置')}>
+          <Form.Section text={t('重试与令牌')}>
             <Row gutter={16}>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.Input
@@ -116,25 +114,13 @@ export default function GeneralSettings(props) {
             </Row>
             <Row gutter={16}>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-                <Form.Switch
-                  field={'DefaultCollapseSidebar'}
-                  label={t('默认折叠侧边栏')}
-                  size='default'
-                  checkedText='｜'
-                  uncheckedText='〇'
-                  onChange={handleFieldChange('DefaultCollapseSidebar')}
-                />
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
-                  label={t('用户最大令牌数量')}
+                  label={t('令牌数量上限（自我限制）')}
                   field={'token_setting.max_user_tokens'}
                   step={1}
                   min={1}
                   extraText={t(
-                    '每个用户最多可创建的令牌数量，默认 1000，设置过大可能会影响性能',
+                    '自己最多可创建的令牌数量，默认 1000，设置过大可能会影响性能',
                   )}
                   placeholder={'1000'}
                   onChange={handleFieldChange('token_setting.max_user_tokens')}
@@ -142,21 +128,8 @@ export default function GeneralSettings(props) {
               </Col>
             </Row>
             <Row>
-              <Col xs={24} sm={12} md={12} lg={12} xl={12}>
-                <Form.TextArea
-                  field={'UserUsableGroups'}
-                  label={t('用户可用分组')}
-                  extraText={t(
-                    'JSON 格式：分组名对应显示名称，例如 {"default":"默认分组","vip":"VIP 分组"}',
-                  )}
-                  autosize={{ minRows: 3, maxRows: 8 }}
-                  onChange={handleFieldChange('UserUsableGroups')}
-                />
-              </Col>
-            </Row>
-            <Row>
               <Button size='default' onClick={onSubmit}>
-                {t('保存通用设置')}
+                {t('保存设置')}
               </Button>
             </Row>
           </Form.Section>

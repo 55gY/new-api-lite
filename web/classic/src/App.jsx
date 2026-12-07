@@ -34,13 +34,10 @@ import Log from './pages/Log';
 import Audit from './pages/Audit';
 import Playground from './pages/Playground';
 import Models from './pages/Models';
-import PersonalSetting from './components/settings/PersonalSetting';
 import Setup from './pages/Setup';
 import SetupCheck from './components/layout/SetupCheck';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
-const UserAgreement = lazy(() => import('./pages/UserAgreement'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 
 function App() {
   const location = useLocation();
@@ -48,7 +45,7 @@ function App() {
   return (
     <SetupCheck>
       <Routes>
-        <Route path='/' element={<Navigate to='/login' replace />} />
+        <Route path='/' element={<Navigate to='/console' replace />} />
         <Route
           path='/setup'
           element={
@@ -126,15 +123,10 @@ function App() {
             </AdminRoute>
           }
         />
+        {/* 个人设置页已解散并入设置页账户 tab，旧路由留重定向 */}
         <Route
           path='/console/personal'
-          element={
-            <PrivateRoute>
-              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
-                <PersonalSetting />
-              </Suspense>
-            </PrivateRoute>
-          }
+          element={<Navigate to='/console/setting?tab=account' replace />}
         />
         <Route
           path='/console/log'
@@ -160,22 +152,6 @@ function App() {
                 <Dashboard />
               </Suspense>
             </PrivateRoute>
-          }
-        />
-        <Route
-          path='/user-agreement'
-          element={
-            <Suspense fallback={<Loading></Loading>} key={location.pathname}>
-              <UserAgreement />
-            </Suspense>
-          }
-        />
-        <Route
-          path='/privacy-policy'
-          element={
-            <Suspense fallback={<Loading></Loading>} key={location.pathname}>
-              <PrivacyPolicy />
-            </Suspense>
           }
         />
         <Route path='*' element={<NotFound />} />

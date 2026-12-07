@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect, useContext, useCallback, useMemo } from 'react';
+import { useState, useEffect, useContext, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../context/User';
@@ -43,26 +43,6 @@ export const useHeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
 
   const systemName = getSystemName();
   const logo = getLogo();
-  const currentDate = new Date();
-  const isNewYear = currentDate.getMonth() === 0 && currentDate.getDate() === 1;
-
-  // 获取顶栏模块配置
-  const headerNavModulesConfig = statusState?.status?.HeaderNavModules;
-
-  // 使用useMemo确保headerNavModules正确响应statusState变化
-  const headerNavModules = useMemo(() => {
-    if (headerNavModulesConfig) {
-      try {
-        const modules = JSON.parse(headerNavModulesConfig);
-
-        return modules;
-      } catch (error) {
-        console.error('解析顶栏模块配置失败:', error);
-        return null;
-      }
-    }
-    return null;
-  }, [headerNavModulesConfig]);
 
   const isConsoleRoute = location.pathname.startsWith('/console');
 
@@ -133,11 +113,9 @@ export const useHeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
     isLoading,
     systemName,
     logo,
-    isNewYear,
     isConsoleRoute,
     theme,
     drawerOpen,
-    headerNavModules,
     // Actions
     logout,
     handleThemeToggle,

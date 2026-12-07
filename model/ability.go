@@ -288,16 +288,6 @@ func UpdateChannelModelStatus(channelId int, modelName string, group string, sta
 	return query.Updates(updates).Error
 }
 
-func GetGroupEnabledModels(group string) []string {
-	var models []string
-	// Find distinct models
-	DB.Table("abilities").
-		Joins("join channels on abilities.channel_id = channels.id").
-		Where("abilities."+commonGroupCol+" = ? and abilities.enabled = ? and channels.status = ?", group, true, common.ChannelStatusEnabled).
-		Distinct("abilities.model").Pluck("abilities.model", &models)
-	return appendMappedRequestModels(models, group)
-}
-
 func GetEnabledModels() []string {
 	var models []string
 	// Find distinct models

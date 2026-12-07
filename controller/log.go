@@ -70,7 +70,7 @@ func GetAllLogs(c *gin.Context) {
 	requestId := c.Query("request_id")
 	upstreamRequestId := c.Query("upstream_request_id")
 	excludeModelTest := c.Query("exclude_model_test") == "true"
-	logs, total, err := model.GetAllLogs(logType, startTimestamp, endTimestamp, modelName, "", tokenName, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), channel, group, requestId, upstreamRequestId, excludeModelTest)
+	logs, total, err := model.GetAllLogs(logType, startTimestamp, endTimestamp, modelName, tokenName, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), channel, group, requestId, upstreamRequestId, excludeModelTest)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -118,7 +118,7 @@ func GetLogsStat(c *gin.Context) {
 	channel, _ := strconv.Atoi(c.Query("channel"))
 	group := c.Query("group")
 	excludeModelTest := c.Query("exclude_model_test") == "true"
-	stat, err := model.SumTokenUsage(logType, startTimestamp, endTimestamp, modelName, "", tokenName, channel, group, excludeModelTest)
+	stat, err := model.SumTokenUsage(logType, startTimestamp, endTimestamp, modelName, 0, tokenName, channel, group, excludeModelTest)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -135,7 +135,7 @@ func GetLogsStat(c *gin.Context) {
 }
 
 func GetLogsSelfStat(c *gin.Context) {
-	username := c.GetString("username")
+	userId := c.GetInt("id")
 	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
@@ -151,7 +151,7 @@ func GetLogsSelfStat(c *gin.Context) {
 	channel, _ := strconv.Atoi(c.Query("channel"))
 	group := c.Query("group")
 	excludeModelTest := c.Query("exclude_model_test") == "true"
-	stat, err := model.SumTokenUsage(logType, startTimestamp, endTimestamp, modelName, username, tokenName, channel, group, excludeModelTest)
+	stat, err := model.SumTokenUsage(logType, startTimestamp, endTimestamp, modelName, userId, tokenName, channel, group, excludeModelTest)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -195,10 +195,6 @@ func ExportAllLogs(c *gin.Context) {
 
 // ExportUserLogs streams the caller's own logs matching the search as CSV.
 func ExportUserLogs(c *gin.Context) {
-	if c.GetInt("role") < common.RoleAdminUser && !operation_setting.GetLogSetting().UserExportEnabled {
-		common.ApiErrorMsg(c, "日志导出已禁用")
-		return
-	}
 	exportLogs(c, false)
 }
 
@@ -236,7 +232,7 @@ func exportLogs(c *gin.Context, all bool) {
 	c.Status(http.StatusOK)
 
 	writer := csv.NewWriter(c.Writer)
-	_ = writer.Write([]string{"id", "created_at", "type", "username", "token_name", "model_name", "prompt_tokens", "completion_tokens", "use_time", "is_stream", "channel_id", "channel_name", "group", "request_id", "upstream_request_id", "content"})
+	_ = writer.Write([]string{"id", "created_at", "type", "token_name", "model_name", "prompt_tokens", "completion_tokens", "use_time", "is_stream", "channel_id", "channel_name", "group", "request_id", "upstream_request_id", "content"})
 	writer.Flush()
 
 	count := 0
@@ -245,7 +241,6 @@ func exportLogs(c *gin.Context, all bool) {
 			strconv.Itoa(log.Id),
 			time.Unix(log.CreatedAt, 0).Format("2006-01-02 15:04:05"),
 			strconv.Itoa(log.Type),
-			log.Username,
 			log.TokenName,
 			log.ModelName,
 			strconv.Itoa(log.PromptTokens),

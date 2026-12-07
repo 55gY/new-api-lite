@@ -3,12 +3,10 @@ package controller
 import (
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/55gY/new-api-lite/common"
 	"github.com/55gY/new-api-lite/model"
-	"github.com/55gY/new-api-lite/setting"
 	"github.com/55gY/new-api-lite/setting/console_setting"
 	"github.com/55gY/new-api-lite/setting/operation_setting"
 	"github.com/gin-gonic/gin"
@@ -72,14 +70,6 @@ func UpdateOption(c *gin.Context) {
 			"message": "用户 OAuth 登录已移除",
 		})
 		return
-	case "EmailDomainRestrictionEnabled":
-		if option.Value == "true" && len(common.EmailDomainWhitelist) == 0 {
-			c.JSON(http.StatusOK, gin.H{
-				"success": false,
-				"message": "无法启用邮箱域名限制，请先填入限制的邮箱域名！",
-			})
-			return
-		}
 	case "TurnstileCheckEnabled":
 		if option.Value == "true" && common.TurnstileSiteKey == "" {
 			c.JSON(http.StatusOK, gin.H{
@@ -95,14 +85,6 @@ func UpdateOption(c *gin.Context) {
 			"message": "当前版本仅支持 classic 经典前端，不支持主题切换",
 		})
 		return
-	case "StreamCacheQueueLength":
-		var value int
-		value, err = strconv.Atoi(option.Value.(string))
-		if err != nil || value < 0 || value > 10000 {
-			err = fmt.Errorf("流缓存队列长度必须是 0 到 10000 之间的整数")
-		}
-	case "UserUsableGroups":
-		err = setting.CheckUserUsableGroups(option.Value.(string))
 	case operation_setting.LogMaxRangeDaysOptionKey:
 		err = operation_setting.ValidateLogMaxRangeDays(option.Value.(string))
 	case "AutomaticDisableStatusCodes":
@@ -125,24 +107,6 @@ func UpdateOption(c *gin.Context) {
 		}
 	case "console_setting.api_info":
 		err = console_setting.ValidateConsoleSettings(option.Value.(string), "ApiInfo")
-		if err != nil {
-			c.JSON(http.StatusOK, gin.H{
-				"success": false,
-				"message": err.Error(),
-			})
-			return
-		}
-	case "console_setting.announcements":
-		err = console_setting.ValidateConsoleSettings(option.Value.(string), "Announcements")
-		if err != nil {
-			c.JSON(http.StatusOK, gin.H{
-				"success": false,
-				"message": err.Error(),
-			})
-			return
-		}
-	case "console_setting.faq":
-		err = console_setting.ValidateConsoleSettings(option.Value.(string), "FAQ")
 		if err != nil {
 			c.JSON(http.StatusOK, gin.H{
 				"success": false,

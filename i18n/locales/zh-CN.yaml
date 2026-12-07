@@ -28,11 +28,9 @@ token.not_provided: "未提供令牌"
 token.expired: "该令牌已过期"
 
 # User messages
-user.password_login_disabled: "管理员关闭了密码登录"
 user.username_or_password_error: "用户名或密码错误，或用户已被封禁"
 user.session_save_failed: "无法保存会话信息，请重试"
 user.require_2fa: "请输入两步验证码"
-user.cannot_delete_root_user: "不能删除超级管理员账户"
 
 # Setting messages
 setting.invalid_type: "无效的预警类型"

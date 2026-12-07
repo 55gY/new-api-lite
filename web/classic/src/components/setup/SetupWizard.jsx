@@ -71,9 +71,9 @@ const SetupWizard = () => {
       if (success) {
         setSetupStatus(data);
 
-        // If setup is already completed, redirect to home
+        // 初始化已完成时跳控制台（未登录由 PrivateRoute 弹登录页）
         if (data.status) {
-          window.location.href = '/';
+          window.location.href = '/console';
           return;
         }
 

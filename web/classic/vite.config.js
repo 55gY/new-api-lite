@@ -84,7 +84,6 @@ export default defineConfig({
           ],
           tools: ['axios', 'history', 'marked'],
           'react-components': [
-            'react-fireworks',
             'react-toastify',
             'react-turnstile',
           ],

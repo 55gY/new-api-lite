@@ -28,11 +28,9 @@ token.not_provided: "未提供令牌"
 token.expired: "該令牌已過期"
 
 # User messages
-user.password_login_disabled: "管理員關閉了密碼登錄"
 user.username_or_password_error: "使用者名或密碼錯誤，或使用者已被封禁"
 user.session_save_failed: "無法保存對話，請重試"
 user.require_2fa: "請輸入雙重驗證碼"
-user.cannot_delete_root_user: "不能刪除超級管理員帳號"
 
 # Setting messages
 setting.invalid_type: "無效的預警類型"

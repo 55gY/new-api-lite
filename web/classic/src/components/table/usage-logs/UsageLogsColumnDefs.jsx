@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import {
-  Avatar,
   Space,
   Tag,
   Tooltip,
@@ -27,7 +26,6 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import {
-  stringToColor,
   getLogOther,
   renderModelTag,
 } from '../../../helpers';
@@ -518,27 +516,6 @@ export const getLogsColumns = ({
             )}
           </Space>
         ) : null;
-      },
-    },
-    {
-      key: COLUMN_KEYS.USERNAME,
-      title: t('用户'),
-      dataIndex: 'username',
-      render: (text, record, index) => {
-        return isAdminUser ? (
-          <div>
-            <Avatar
-              size='extra-small'
-              color={stringToColor(text)}
-              style={{ marginRight: 4 }}
-            >
-              {typeof text === 'string' && text.slice(0, 1)}
-            </Avatar>
-            {text}
-          </div>
-        ) : (
-          <></>
-        );
       },
     },
     {

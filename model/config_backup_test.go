@@ -169,6 +169,52 @@ func TestRestoreConfigurationBackupRejectsUnknownOption(t *testing.T) {
 	})
 }
 
+// 20261207-03 回归：旧备份含已删除设置的键时跳过该键、不整包被拒，
+// 且被跳过的键不落库、不进 OptionMap。
+func TestRestoreConfigurationBackupSkipsRemovedOptionKeys(t *testing.T) {
+	withConfigBackupTestDatabase(t, func(db *gorm.DB) {
+		setConfigBackupOptionMap(map[string]string{"SystemName": "Gateway"})
+		backup := ConfigurationBackup{
+			Format:     ConfigBackupFormat,
+			Version:    ConfigBackupVersion,
+			Categories: []string{ConfigBackupCategorySystem, ConfigBackupCategoryOperation, ConfigBackupCategoryConsole, ConfigBackupCategoryPerformance, ConfigBackupCategorySecurity},
+			Options: map[string]string{
+				"SystemName":                      "Restored Name",
+				"PasswordLoginEnabled":            "false",
+				"EmailDomainWhitelist":            "example.com",
+				"HomePageContent":                 "old home",
+				"StreamCacheQueueLength":          "10",
+				"StopOnSensitiveEnabled":          "true",
+				"log_setting.user_export_enabled": "true",
+				"AutoGroups":                      `["default"]`,
+				"DefaultUseAutoGroup":             "true",
+				"console_setting.announcements":   "[]",
+				"console_setting.faq_enabled":     "true",
+				"HeaderNavModules":                "{}",
+				"DefaultCollapseSidebar":          "true",
+				"legal.user_agreement":            "old agreement",
+				"legal.privacy_policy":            "old policy",
+				"UserUsableGroups":                `{"default":"默认分组"}`,
+			},
+		}
+		result, err := RestoreConfigurationBackup(backup, backup.Categories)
+		require.NoError(t, err)
+		require.Equal(t, 1, result.OptionsRestored)
+
+		var remaining []Option
+		require.NoError(t, db.Find(&remaining).Error)
+		require.Len(t, remaining, 1)
+		require.Equal(t, "SystemName", remaining[0].Key)
+		snapshot := currentOptionSnapshot()
+		require.Equal(t, "Restored Name", snapshot["SystemName"])
+		for key := range backup.Options {
+			if key != "SystemName" {
+				require.NotContainsf(t, snapshot, key, "已删除键 %s 不得复活", key)
+			}
+		}
+	})
+}
+
 func withConfigBackupTestDatabase(t *testing.T, test func(db *gorm.DB)) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "config-backup.db")), &gorm.Config{})

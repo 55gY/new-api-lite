@@ -19,10 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { useHeaderBar } from '../../../hooks/common/useHeaderBar';
-import { useNavigation } from '../../../hooks/common/useNavigation';
 import MobileMenuButton from './MobileMenuButton';
 import HeaderLogo from './HeaderLogo';
-import Navigation from './Navigation';
 import ActionButtons from './ActionButtons';
 
 const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
@@ -34,18 +32,14 @@ const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
     isLoading,
     systemName,
     logo,
-    isNewYear,
     isConsoleRoute,
     theme,
-    headerNavModules,
     logout,
     handleThemeToggle,
     handleMobileMenuToggle,
     navigate,
     t,
   } = useHeaderBar({ onMobileMenuToggle, drawerOpen });
-
-  const { mainNavLinks } = useNavigation(t, headerNavModules);
 
   return (
     <header className='text-semi-color-text-0 sticky top-0 z-50 transition-colors duration-300 bg-white/75 dark:bg-zinc-900/75 backdrop-blur-lg'>
@@ -72,15 +66,7 @@ const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
             />
           </div>
 
-          <Navigation
-            mainNavLinks={mainNavLinks}
-            isMobile={isMobile}
-            isLoading={isLoading}
-            userState={userState}
-          />
-
           <ActionButtons
-            isNewYear={isNewYear}
             theme={theme}
             onThemeToggle={handleThemeToggle}
             userState={userState}

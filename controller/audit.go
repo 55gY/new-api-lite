@@ -18,7 +18,6 @@ import (
 // 英文基线——调用方因此无需在每个埋点处手写句子（避免与 params 重复书写同一份值）。
 // lite 说明：仅保留本项目已有的操作；计费/额度/兑换码/订阅/任务相关条目已剔除。
 var auditContentTemplates = map[string]string{
-	"user.account_delete":       "Account deletion",
 	"user.2fa_disable":          "Force-disabled two-factor authentication for the user",
 	"user.passkey_register":     "Registered a passkey",
 	"access_token.generate":     "Generated an access token",
@@ -83,13 +82,12 @@ func auditContentEN(action string, params map[string]any) string {
 	})
 }
 
-// auditOperatorInfo 从上下文构建操作者身份信息（管理员 id/用户名/角色）。
+// auditOperatorInfo 从上下文构建操作者身份信息（管理员 id/角色）。
 func auditOperatorInfo(c *gin.Context) *model.AuditAdminInfo {
 	return &model.AuditAdminInfo{
-		AdminID:       c.GetInt("id"),
-		AdminUsername: c.GetString("username"),
-		AdminRole:     c.GetInt("role"),
-		AuthMethod:    auditAuthMethod(c),
+		AdminID:    c.GetInt("id"),
+		AdminRole:  c.GetInt("role"),
+		AuthMethod: auditAuthMethod(c),
 	}
 }
 

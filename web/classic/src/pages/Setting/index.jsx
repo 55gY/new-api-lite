@@ -23,89 +23,100 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Settings,
+  Layers,
   Shapes,
-  Cog,
-  MoreHorizontal,
+  ShieldCheck,
+  Bell,
   Activity,
+  User,
   DatabaseBackup,
 } from 'lucide-react';
 
-import SystemSetting from '../../components/settings/SystemSetting';
-import ConfigBackupSetting from '../../components/settings/ConfigBackupSetting';
 import { isRoot } from '../../helpers';
-import OtherSetting from '../../components/settings/OtherSetting';
-import OperationSetting from '../../components/settings/OperationSetting';
+import GeneralSetting from '../../components/settings/GeneralSetting';
+import ChannelSetting from '../../components/settings/ChannelSetting';
 import ModelSetting from '../../components/settings/ModelSetting';
-import PerformanceSetting from '../../components/settings/PerformanceSetting';
+import SecuritySetting from '../../components/settings/SecuritySetting';
+import NotificationSetting from '../../components/settings/NotificationSetting';
+import LogPerformanceSetting from '../../components/settings/LogPerformanceSetting';
+import AccountSetting from '../../components/settings/AccountSetting';
+import ConfigBackupSetting from '../../components/settings/ConfigBackupSetting';
+
+// 旧 6 tab 书签映射到新 8 tab，避免旧链接落空。
+const LEGACY_TAB_MAP = {
+  operation: 'channel',
+  system: 'security',
+  other: 'general',
+  performance: 'log-performance',
+};
+
+const TAB_KEYS = [
+  'general',
+  'channel',
+  'models',
+  'security',
+  'notification',
+  'log-performance',
+  'account',
+  'backup',
+];
 
 const Setting = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const [tabActiveKey, setTabActiveKey] = useState('1');
+  const [tabActiveKey, setTabActiveKey] = useState('general');
   let panes = [];
 
   if (isRoot()) {
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <Settings size={18} />
-          {t('运营设置')}
-        </span>
-      ),
-      content: <OperationSetting />,
-      itemKey: 'operation',
-    });
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <Shapes size={18} />
-          {t('模型相关设置')}
-        </span>
-      ),
-      content: <ModelSetting />,
-      itemKey: 'models',
-    });
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <Activity size={18} />
-          {t('性能设置')}
-        </span>
-      ),
-      content: <PerformanceSetting />,
-      itemKey: 'performance',
-    });
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <Cog size={18} />
-          {t('系统设置')}
-        </span>
-      ),
-      content: <SystemSetting />,
-      itemKey: 'system',
-    });
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <DatabaseBackup size={18} />
-          {t('配置备份')}
-        </span>
-      ),
-      content: <ConfigBackupSetting />,
-      itemKey: 'backup',
-    });
-    panes.push({
-      tab: (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <MoreHorizontal size={18} />
-          {t('其他设置')}
-        </span>
-      ),
-      content: <OtherSetting />,
-      itemKey: 'other',
-    });
+    const tabLabel = (Icon, text) => (
+      <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+        <Icon size={18} />
+        {t(text)}
+      </span>
+    );
+    panes = [
+      {
+        tab: tabLabel(Settings, '通用设置'),
+        content: <GeneralSetting />,
+        itemKey: 'general',
+      },
+      {
+        tab: tabLabel(Layers, '渠道设置'),
+        content: <ChannelSetting />,
+        itemKey: 'channel',
+      },
+      {
+        tab: tabLabel(Shapes, '模型设置'),
+        content: <ModelSetting />,
+        itemKey: 'models',
+      },
+      {
+        tab: tabLabel(ShieldCheck, '安全设置'),
+        content: <SecuritySetting />,
+        itemKey: 'security',
+      },
+      {
+        tab: tabLabel(Bell, '通知设置'),
+        content: <NotificationSetting />,
+        itemKey: 'notification',
+      },
+      {
+        tab: tabLabel(Activity, '日志与性能'),
+        content: <LogPerformanceSetting />,
+        itemKey: 'log-performance',
+      },
+      {
+        tab: tabLabel(User, '账户设置'),
+        content: <AccountSetting />,
+        itemKey: 'account',
+      },
+      {
+        tab: tabLabel(DatabaseBackup, '配置备份'),
+        content: <ConfigBackupSetting />,
+        itemKey: 'backup',
+      },
+    ];
   }
   const onChangeTab = (key) => {
     setTabActiveKey(key);
@@ -114,11 +125,16 @@ const Setting = () => {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const tab = searchParams.get('tab');
-    if (tab) {
-      setTabActiveKey(tab);
+    const resolved = LEGACY_TAB_MAP[tab] || tab;
+    if (resolved && TAB_KEYS.includes(resolved)) {
+      if (resolved !== tab) {
+        navigate(`?tab=${resolved}`, { replace: true });
+      }
+      setTabActiveKey(resolved);
     } else {
-      onChangeTab('operation');
+      onChangeTab('general');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
   return (
     <div className='mt-[60px] px-2'>

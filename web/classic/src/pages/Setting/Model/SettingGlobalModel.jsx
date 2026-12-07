@@ -70,8 +70,6 @@ const defaultGlobalSettingInputs = {
   'global.pass_through_request_enabled': false,
   'global.thinking_model_blacklist': '[]',
   'global.chat_completions_to_responses_policy': '{}',
-  'general_setting.ping_interval_enabled': false,
-  'general_setting.ping_interval_seconds': 60,
 };
 
 export default function SettingGlobalModel(props) {
@@ -351,54 +349,6 @@ export default function SettingGlobalModel(props) {
                       {t('格式化 JSON')}
                     </Button>
                   </div>
-                </Col>
-              </Row>
-            </Form.Section>
-
-            <Form.Section
-              text={
-                <span style={{ fontSize: 14, fontWeight: 600 }}>
-                  {t('连接保活设置')}
-                </span>
-              }
-            >
-              <Row style={{ marginTop: 10 }}>
-                <Col span={24}>
-                  <Banner
-                    type='warning'
-                    description={t(
-                      '警告：启用保活后，如果已经写入保活数据后渠道出错，系统无法重试，如果必须开启，推荐设置尽可能大的Ping间隔',
-                    )}
-                  />
-                </Col>
-              </Row>
-              <Row>
-                <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-                  <Form.Switch
-                    label={t('启用Ping间隔')}
-                    field={'general_setting.ping_interval_enabled'}
-                    onChange={(value) =>
-                      setInputs({
-                        ...inputs,
-                        'general_setting.ping_interval_enabled': value,
-                      })
-                    }
-                    extraText={t('开启后，将定期发送ping数据保持连接活跃')}
-                  />
-                </Col>
-                <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-                  <Form.InputNumber
-                    label={t('Ping间隔（秒）')}
-                    field={'general_setting.ping_interval_seconds'}
-                    onChange={(value) =>
-                      setInputs({
-                        ...inputs,
-                        'general_setting.ping_interval_seconds': value,
-                      })
-                    }
-                    min={1}
-                    disabled={!inputs['general_setting.ping_interval_enabled']}
-                  />
                 </Col>
               </Row>
             </Form.Section>

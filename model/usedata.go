@@ -13,8 +13,7 @@ import (
 type UsageData struct {
 	Id        int    `json:"id"`
 	UserID    int    `json:"user_id" gorm:"index"`
-	Username  string `json:"username" gorm:"index:idx_qdt_model_user_name,priority:2;size:64;default:''"`
-	ModelName string `json:"model_name" gorm:"index:idx_qdt_model_user_name,priority:1;size:64;default:''"`
+	ModelName string `json:"model_name" gorm:"index;size:64;default:''"`
 	CreatedAt int64  `json:"created_at" gorm:"bigint;index:idx_qdt_created_at,priority:2"`
 	TokenUsed int    `json:"token_used" gorm:"default:0"`
 	Count     int    `json:"count" gorm:"default:0"`
@@ -33,8 +32,8 @@ func UpdateUsageData() {
 var CacheUsageData = make(map[string]*UsageData)
 var CacheUsageDataLock = sync.Mutex{}
 
-func logUsageDataCache(userId int, username string, modelName string, createdAt int64, tokenUsed int) {
-	key := fmt.Sprintf("%d-%s-%s-%d", userId, username, modelName, createdAt)
+func logUsageDataCache(userId int, modelName string, createdAt int64, tokenUsed int) {
+	key := fmt.Sprintf("%d-%s-%d", userId, modelName, createdAt)
 	usageData, ok := CacheUsageData[key]
 	if ok {
 		usageData.Count += 1
@@ -42,7 +41,6 @@ func logUsageDataCache(userId int, username string, modelName string, createdAt 
 	} else {
 		usageData = &UsageData{
 			UserID:    userId,
-			Username:  username,
 			ModelName: modelName,
 			CreatedAt: createdAt,
 			Count:     1,
@@ -52,13 +50,13 @@ func logUsageDataCache(userId int, username string, modelName string, createdAt 
 	CacheUsageData[key] = usageData
 }
 
-func LogUsageData(userId int, username string, modelName string, createdAt int64, tokenUsed int) {
+func LogUsageData(userId int, modelName string, createdAt int64, tokenUsed int) {
 	// 只精确到小时
 	createdAt = createdAt - (createdAt % 3600)
 
 	CacheUsageDataLock.Lock()
 	defer CacheUsageDataLock.Unlock()
-	logUsageDataCache(userId, username, modelName, createdAt, tokenUsed)
+	logUsageDataCache(userId, modelName, createdAt, tokenUsed)
 }
 
 func SaveUsageDataCache() {
@@ -71,11 +69,11 @@ func SaveUsageDataCache() {
 	// 3. 如果没有数据，就插入数据
 	for _, usageData := range CacheUsageData {
 		usageDataDB := &UsageData{}
-		DB.Table("usage_data").Where("user_id = ? and username = ? and model_name = ? and created_at = ?",
-			usageData.UserID, usageData.Username, usageData.ModelName, usageData.CreatedAt).First(usageDataDB)
+		DB.Table("usage_data").Where("user_id = ? and model_name = ? and created_at = ?",
+			usageData.UserID, usageData.ModelName, usageData.CreatedAt).First(usageDataDB)
 		if usageDataDB.Id > 0 {
 
-			increaseUsageData(usageData.UserID, usageData.Username, usageData.ModelName, usageData.Count, usageData.CreatedAt, usageData.TokenUsed)
+			increaseUsageData(usageData.UserID, usageData.ModelName, usageData.Count, usageData.CreatedAt, usageData.TokenUsed)
 		} else {
 			DB.Table("usage_data").Create(usageData)
 		}
@@ -84,9 +82,9 @@ func SaveUsageDataCache() {
 	common.SysLog(fmt.Sprintf("保存数据看板数据成功，共保存%d条数据", size))
 }
 
-func increaseUsageData(userId int, username string, modelName string, count int, createdAt int64, tokenUsed int) {
-	err := DB.Table("usage_data").Where("user_id = ? and username = ? and model_name = ? and created_at = ?",
-		userId, username, modelName, createdAt).Updates(map[string]interface{}{
+func increaseUsageData(userId int, modelName string, count int, createdAt int64, tokenUsed int) {
+	err := DB.Table("usage_data").Where("user_id = ? and model_name = ? and created_at = ?",
+		userId, modelName, createdAt).Updates(map[string]interface{}{
 		"count":      gorm.Expr("count + ?", count),
 		"token_used": gorm.Expr("token_used + ?", tokenUsed),
 	}).Error

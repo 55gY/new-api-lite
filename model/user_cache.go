@@ -45,20 +45,6 @@ func getUserCacheKey(userId int) string {
 	return fmt.Sprintf("user:%d", userId)
 }
 
-// invalidateUserCache clears user cache
-func invalidateUserCache(userId int) error {
-	if !common.RedisAvailable() {
-		return nil
-	}
-	return common.RedisDelKey(getUserCacheKey(userId))
-}
-
-// InvalidateUserCache is the exported version of invalidateUserCache.
-// 供 controller 等上层包在用户状态变更（如禁用、删除、角色变更）后主动清理缓存。
-func InvalidateUserCache(userId int) error {
-	return invalidateUserCache(userId)
-}
-
 // updateUserCache updates all user cache fields using hash
 func updateUserCache(user User) error {
 	if !common.RedisAvailable() {
@@ -126,14 +112,6 @@ func cacheGetUserBase(userId int) (*UserBase, error) {
 }
 
 // Helper functions to read individual cached user fields when needed.
-func getUserNameCache(userId int) (string, error) {
-	cache, err := GetUserCache(userId)
-	if err != nil {
-		return "", err
-	}
-	return cache.Username, nil
-}
-
 func getUserSettingCache(userId int) (dto.UserSetting, error) {
 	cache, err := GetUserCache(userId)
 	if err != nil {
@@ -143,13 +121,6 @@ func getUserSettingCache(userId int) (dto.UserSetting, error) {
 }
 
 // New functions for individual field updates
-func updateUserNameCache(userId int, username string) error {
-	if !common.RedisAvailable() {
-		return nil
-	}
-	return common.RedisHSetField(getUserCacheKey(userId), "Username", username)
-}
-
 func updateUserSettingCache(userId int, setting string) error {
 	if !common.RedisAvailable() {
 		return nil

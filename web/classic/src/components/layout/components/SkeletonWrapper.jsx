@@ -38,28 +38,6 @@ const SkeletonWrapper = ({
   }
 
   // 导航链接骨架屏
-  const renderNavigationSkeleton = () => {
-    const skeletonLinkClasses = isMobile
-      ? 'flex items-center gap-1 p-1 w-full rounded-md'
-      : 'flex items-center gap-1 p-2 rounded-md';
-
-    return Array(count)
-      .fill(null)
-      .map((_, index) => (
-        <div key={index} className={skeletonLinkClasses}>
-          <Skeleton
-            loading={true}
-            active
-            placeholder={
-              <Skeleton.Title
-                style={{ width: isMobile ? 40 : width, height }}
-              />
-            }
-          />
-        </div>
-      ));
-  };
-
   // 用户区域骨架屏 (头像 + 文本)
   const renderUserAreaSkeleton = () => {
     return (
@@ -268,22 +246,17 @@ const SkeletonWrapper = ({
     if (collapsed) {
       return (
         <div className={`w-full ${className}`} style={{ paddingTop: '12px' }}>
-          {Array(2)
+          {Array(1)
             .fill(null)
             .map((_, i) => (
               <CollapsedRow keyPrefix='c-chat' index={i} />
             ))}
-          {Array(5)
+          {Array(3)
             .fill(null)
             .map((_, i) => (
               <CollapsedRow keyPrefix='c-console' index={i} />
             ))}
-          {Array(2)
-            .fill(null)
-            .map((_, i) => (
-              <CollapsedRow keyPrefix='c-personal' index={i} />
-            ))}
-          {Array(5)
+          {Array(4)
             .fill(null)
             .map((_, i) => (
               <CollapsedRow keyPrefix='c-admin' index={i} />
@@ -293,11 +266,10 @@ const SkeletonWrapper = ({
     }
 
     const sections = [
-      { key: 'chat', titleWidth: 32, itemWidths: [54, 32], wrapper: 'section' },
-      { key: 'console', titleWidth: 48, itemWidths: [64, 64, 64, 64, 64] },
-      { key: 'personal', titleWidth: 64, itemWidths: [64, 64] },
+      { key: 'chat', titleWidth: 32, itemWidths: [54], wrapper: 'section' },
+      { key: 'console', titleWidth: 48, itemWidths: [64, 64, 64] },
       ...(showAdmin
-        ? [{ key: 'admin', titleWidth: 48, itemWidths: [64, 64, 80, 64, 64] }]
+        ? [{ key: 'admin', titleWidth: 48, itemWidths: [64, 64, 64, 64] }]
         : []),
     ];
 
@@ -354,8 +326,6 @@ const SkeletonWrapper = ({
 
   // 根据类型渲染不同的骨架屏
   switch (type) {
-    case 'navigation':
-      return renderNavigationSkeleton();
     case 'userArea':
       return renderUserAreaSkeleton();
     case 'image':

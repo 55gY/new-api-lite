@@ -79,7 +79,6 @@ const ColumnSelectorModal = ({
           if (
             !isAdminUser &&
             (column.key === COLUMN_KEYS.CHANNEL ||
-              column.key === COLUMN_KEYS.USERNAME ||
               column.key === COLUMN_KEYS.RETRY)
           ) {
             return null;

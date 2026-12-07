@@ -27,11 +27,9 @@ token.not_provided: "Token not provided"
 token.expired: "This token has expired"
 
 # User messages
-user.password_login_disabled: "Password login has been disabled by administrator"
 user.username_or_password_error: "Username or password is incorrect, or user has been banned"
 user.session_save_failed: "Failed to save session, please try again"
 user.require_2fa: "Please enter two-factor authentication code"
-user.cannot_delete_root_user: "Cannot delete super administrator account"
 
 # Setting messages
 setting.invalid_type: "Invalid warning type"

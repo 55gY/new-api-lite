@@ -6,17 +6,15 @@ import (
 	"github.com/55gY/new-api-lite/dto"
 )
 
-// UpdateUserSetting 侧栏/语言保留回归测试：PUT /api/user/setting 只管通知
-// 设置，保存后此前存好的 SidebarModules 与 Language 必须原样保留；
+// UpdateUserSetting 语言保留回归测试：PUT /api/user/setting 只管通知
+// 设置，保存后此前存好的 Language 必须原样保留；
 // 切走的通知渠道专属字段则按原语义清空。
-func TestUpdateUserSettingKeepsSidebarModulesAndLanguage(t *testing.T) {
+func TestUpdateUserSettingKeepsLanguage(t *testing.T) {
 	db := setupUpdateSelfTestDB(t)
-	sidebarJSON := `{"chat":{"enabled":false},"console":{"enabled":true}}`
 	seededSetting := dto.UserSetting{
-		NotifyType:     "webhook",
-		WebhookUrl:     "https://example.com/hook",
-		SidebarModules: sidebarJSON,
-		Language:       "en",
+		NotifyType: "webhook",
+		WebhookUrl: "https://example.com/hook",
+		Language:   "en",
 	}
 	user := seedUpdateSelfUser(t, db, false, seededSetting)
 
@@ -32,9 +30,6 @@ func TestUpdateUserSettingKeepsSidebarModulesAndLanguage(t *testing.T) {
 	}
 
 	setting := reloadUpdateSelfUser(t, user.Id).GetSetting()
-	if setting.SidebarModules != sidebarJSON {
-		t.Fatalf("SidebarModules should be kept, got %q", setting.SidebarModules)
-	}
 	if setting.Language != "en" {
 		t.Fatalf("Language should be kept, got %q", setting.Language)
 	}

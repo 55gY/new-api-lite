@@ -88,14 +88,6 @@ func GetUserById(id int, selectAll bool) (*User, error) {
 	return &user, err
 }
 
-func DeleteUserById(id int) (err error) {
-	if id == 0 {
-		return errors.New("id 为空！")
-	}
-	user := User{Id: id}
-	return user.Delete()
-}
-
 func (user *User) Update(updatePassword bool) error {
 	var err error
 	if updatePassword {
@@ -112,18 +104,6 @@ func (user *User) Update(updatePassword bool) error {
 
 	// Update cache
 	return updateUserCache(*user)
-}
-
-func (user *User) Delete() error {
-	if user.Id == 0 {
-		return errors.New("id 为空！")
-	}
-	if err := DB.Delete(user).Error; err != nil {
-		return err
-	}
-
-	// 清除缓存
-	return invalidateUserCache(user.Id)
 }
 
 // ValidateAndFill check password & user status
@@ -293,34 +273,6 @@ func updateUserRequestCount(id int, count int) {
 	if err != nil {
 		common.SysLog("failed to update user request count: " + err.Error())
 	}
-}
-
-// GetUsernameById gets username from Redis first, falls back to DB if needed
-func GetUsernameById(id int, fromDB bool) (username string, err error) {
-	defer func() {
-		// Update Redis cache asynchronously on successful DB read
-		if shouldUpdateRedis(fromDB, err) {
-			gopool.Go(func() {
-				if err := updateUserNameCache(id, username); err != nil {
-					common.SysLog("failed to update user name cache: " + err.Error())
-				}
-			})
-		}
-	}()
-	if !fromDB && common.RedisAvailable() {
-		username, err := getUserNameCache(id)
-		if err == nil {
-			return username, nil
-		}
-		// Don't return error - fall through to DB
-	}
-	fromDB = true
-	err = DB.Model(&User{}).Where("id = ?", id).Select("username").Find(&username).Error
-	if err != nil {
-		return "", err
-	}
-
-	return username, nil
 }
 
 func RootUserExists() bool {

@@ -103,7 +103,6 @@ const Audit = () => {
       dataIndex: 'created_at',
       render: (ts) => timestamp2string(ts),
     },
-    { title: t('用户'), dataIndex: 'username' },
     { title: t('分类'), dataIndex: 'category' },
     { title: t('操作'), dataIndex: 'action' },
     {

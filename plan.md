@@ -311,3 +311,9 @@
 - [.plan/20261204-01-decisions.md](.plan/20261204-01-decisions.md) — 审计待确认项决策清单（用户 2026-12-04 拍板“全按建议做”：审计报告 §五 36 项 + 报告外 1 项，每项给明确建议；第 19 项已在第一批删掉）
 - [.plan/20261204-02.md](.plan/20261204-02.md) — 审计第二批执行计划（已完成：六路并行，18 项全做，11 号与 D18 在第一批已完成故无提交；分组剥离、media resolver 接线、渠道 21 补 adaptor、i18n 死键续删等；构建+全量测试 37 包 0 FAIL+gofmt+bun 构建通过，未推送）
 - [.plan/20261204-03.md](.plan/20261204-03.md) — 审计外 7 处小残留清理（已完成：UsageFromClaudeAPIUsage、api.json 的 /api/user/manage、MaxRecentItems、rankings 测试、cache_key.go 整文件、两份文档的环境变量说明、RelayInfo.UserGroup 字段；构建+全量测试 37 包 0 FAIL+gofmt 通过，未推送）
+- [.plan/20261207-01.md](.plan/20261207-01.md) — 模型列表批量测试同渠道串行化（已完成：batchTestItems 改渠道感知调度，跨渠道并发 5、同一渠道同时只测一个，避免并发触发渠道限流误判；停止语义不变；bun 构建通过，未推送）
+- [.plan/20261207-02-research.md](.plan/20261207-02-research.md) — 调研：web 设置重新分组 + 日志 username 移除（用户 2026-12-07 拍板“全按建议做”，19 项全按推荐执行，见 .plan/20261207-03.md 起四批计划）
+- [.plan/20261207-03.md](.plan/20261207-03.md) — 批一：残留设置全清 + 删除账户/legal 整链 + UserUsableGroups 改接（已完成）
+- [.plan/20261207-04.md](.plan/20261207-04.md) — 批二：设置 8 tab 重排 + 个人页解散 + 侧栏/顶栏整理 + 首页路由（已完成：Phase 1 b1ddf77、Phase 2 6f645f0、Phase 3 b630066；bun 构建+后端构建/全量测试通过，未推送）
+- [.plan/20261207-05.md](.plan/20261207-05.md) — 批三：日志 username 移除核心层（已完成）
+- [.plan/20261207-06.md](.plan/20261207-06.md) — 批四：logs/audit_logs/usage_data username 物理删列（已完成：049abc1，启动迁移备份后删三列+按列匹配删索引，fixture 测试入仓，全量测试通过，未推送）

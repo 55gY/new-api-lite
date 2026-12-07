@@ -30,6 +30,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { API, showSuccess, showError } from '../../../helpers';
 import { StatusContext } from '../../../context/Status';
+import { mergeAdminConfig } from '../../../hooks/common/useSidebar';
 
 const { Text } = Typography;
 
@@ -38,31 +39,11 @@ export default function SettingsSidebarModulesAdmin(props) {
   const [loading, setLoading] = useState(false);
   const [statusState, statusDispatch] = useContext(StatusContext);
 
-  // 左侧边栏模块管理状态（管理员全局控制）
-  const [sidebarModulesAdmin, setSidebarModulesAdmin] = useState({
-    chat: {
-      enabled: true,
-      playground: true,
-    },
-    console: {
-      enabled: true,
-      detail: true,
-      token: true,
-      log: true,
-    },
-    personal: {
-      enabled: true,
-      personal: true,
-    },
-    admin: {
-      enabled: true,
-      channel: true,
-      models: true,
-      user: true,
-      audit: true,
-      setting: true,
-    },
-  });
+  // 左侧边栏模块管理状态（管理员全局控制）：3 分区 11 个开关
+  // （3 分区总开关 + 8 模块），与侧栏菜单一一对应。
+  const [sidebarModulesAdmin, setSidebarModulesAdmin] = useState(() =>
+    mergeAdminConfig(null),
+  );
 
   // 处理区域级别开关变更
   function handleSectionChange(sectionKey) {
@@ -94,31 +75,7 @@ export default function SettingsSidebarModulesAdmin(props) {
 
   // 重置为默认配置
   function resetSidebarModules() {
-    const defaultModules = {
-      chat: {
-        enabled: true,
-        playground: true,
-      },
-      console: {
-        enabled: true,
-        detail: true,
-        token: true,
-        log: true,
-      },
-      personal: {
-        enabled: true,
-        personal: true,
-      },
-      admin: {
-        enabled: true,
-        channel: true,
-        models: true,
-        user: true,
-        audit: true,
-        setting: true,
-      },
-    };
-    setSidebarModulesAdmin(defaultModules);
+    setSidebarModulesAdmin(mergeAdminConfig(null));
     showSuccess(t('已重置为默认配置'));
   }
 
@@ -126,9 +83,12 @@ export default function SettingsSidebarModulesAdmin(props) {
   async function onSubmit() {
     setLoading(true);
     try {
+      // 保存前白名单 merge：剔除存量未知键（如已删的个人中心区与 admin.user），
+      // 缺键补默认，开关页与侧栏显示一致。
+      const merged = mergeAdminConfig(sidebarModulesAdmin);
       const res = await API.put('/api/option/', {
         key: 'SidebarModulesAdmin',
-        value: JSON.stringify(sidebarModulesAdmin),
+        value: JSON.stringify(merged),
       });
       const { success, message } = res.data;
       if (success) {
@@ -139,9 +99,11 @@ export default function SettingsSidebarModulesAdmin(props) {
           type: 'set',
           payload: {
             ...statusState.status,
-            SidebarModulesAdmin: JSON.stringify(sidebarModulesAdmin),
+            SidebarModulesAdmin: JSON.stringify(merged),
           },
         });
+
+        setSidebarModulesAdmin(merged);
 
         // 刷新父组件状态
         if (props.refresh) {
@@ -158,32 +120,15 @@ export default function SettingsSidebarModulesAdmin(props) {
   }
 
   useEffect(() => {
-    // 从 props.options 中获取配置
+    // 载入时白名单 merge：剔未知键、缺键补默认，消缺键显示不一致
+    // （此前直接 set 解析结果，缺键开关显关而侧栏按默认显开）。
     if (props.options && props.options.SidebarModulesAdmin) {
       try {
-        const modules = JSON.parse(props.options.SidebarModulesAdmin);
-        setSidebarModulesAdmin(modules);
+        setSidebarModulesAdmin(
+          mergeAdminConfig(JSON.parse(props.options.SidebarModulesAdmin)),
+        );
       } catch (error) {
-        // 使用默认配置
-        const defaultModules = {
-          chat: { enabled: true, playground: true },
-          console: {
-            enabled: true,
-            detail: true,
-            token: true,
-            log: true,
-          },
-          personal: { enabled: true, personal: true },
-          admin: {
-            enabled: true,
-            channel: true,
-            models: true,
-            user: true,
-            audit: true,
-            setting: true,
-          },
-        };
-        setSidebarModulesAdmin(defaultModules);
+        setSidebarModulesAdmin(mergeAdminConfig(null));
       }
     }
   }, [props.options]);
@@ -210,18 +155,6 @@ export default function SettingsSidebarModulesAdmin(props) {
         { key: 'detail', title: t('数据看板'), description: t('系统数据统计') },
         { key: 'token', title: t('令牌管理'), description: t('API令牌管理') },
         { key: 'log', title: t('使用日志'), description: t('API使用记录') },
-      ],
-    },
-    {
-      key: 'personal',
-      title: t('个人中心区域'),
-      description: t('用户个人功能'),
-      modules: [
-        {
-          key: 'personal',
-          title: t('个人设置'),
-          description: t('个人信息设置'),
-        },
       ],
     },
     {

@@ -12,7 +12,6 @@ import (
 	"github.com/55gY/new-api-lite/dto"
 	"github.com/55gY/new-api-lite/i18n"
 	"github.com/55gY/new-api-lite/model"
-	"github.com/55gY/new-api-lite/setting"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -24,10 +23,6 @@ type LoginRequest struct {
 }
 
 func Login(c *gin.Context) {
-	if !common.PasswordLoginEnabled {
-		common.ApiErrorI18n(c, i18n.MsgUserPasswordLoginDisabled)
-		return
-	}
 	var loginRequest LoginRequest
 	err := common.DecodeJson(c.Request.Body, &loginRequest)
 	if err != nil {
@@ -96,7 +91,7 @@ func setupLogin(user *model.User, c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
 		return
 	}
-	model.RecordLoginLog(user.Id, user.Role, user.Username, "Logged in successfully via password", c.ClientIP(), "login", map[string]any{"method": "password"}, model.AuditOther{LoginMethod: "password"}, c)
+	model.RecordLoginLog(user.Id, user.Role, "Logged in successfully via password", c.ClientIP(), "login", map[string]any{"method": "password"}, model.AuditOther{LoginMethod: "password"}, c)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "",
 		"success": true,
@@ -163,7 +158,6 @@ func GenerateAccessToken(c *gin.Context) {
 
 func GetSelf(c *gin.Context) {
 	id := c.GetInt("id")
-	userRole := c.GetInt("role")
 	user, err := model.GetUserById(id, false)
 	if err != nil {
 		common.ApiError(c, err)
@@ -172,24 +166,15 @@ func GetSelf(c *gin.Context) {
 	// Hide admin remarks: set to empty to trigger omitempty tag, ensuring the remark field is not included in JSON returned to regular users
 	user.Remark = ""
 
-	// 计算用户权限信息
-	permissions := calculateUserPermissions(userRole)
-
-	// 获取用户设置并提取sidebar_modules
-	userSetting := user.GetSetting()
-
-	// 构建响应数据，包含用户信息和权限
 	responseData := map[string]interface{}{
-		"id":              user.Id,
-		"username":        user.Username,
-		"display_name":    user.DisplayName,
-		"role":            user.Role,
-		"status":          user.Status,
-		"email":           user.Email,
-		"request_count":   user.RequestCount,
-		"setting":         user.Setting,
-		"sidebar_modules": userSetting.SidebarModules, // 正确提取sidebar_modules字段
-		"permissions":     permissions,                // 新增权限字段
+		"id":            user.Id,
+		"username":      user.Username,
+		"display_name":  user.DisplayName,
+		"role":          user.Role,
+		"status":        user.Status,
+		"email":         user.Email,
+		"request_count": user.RequestCount,
+		"setting":       user.Setting,
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -199,53 +184,18 @@ func GetSelf(c *gin.Context) {
 	})
 }
 
-// 计算用户权限的辅助函数
-func calculateUserPermissions(userRole int) map[string]interface{} {
-	permissions := map[string]interface{}{}
-
-	// 根据用户角色计算权限
-	if userRole == common.RoleRootUser {
-		// 超级管理员不需要边栏设置功能
-		permissions["sidebar_settings"] = false
-		permissions["sidebar_modules"] = map[string]interface{}{}
-	} else if userRole == common.RoleAdminUser {
-		// 管理员可以设置边栏，但不包含系统设置功能
-		permissions["sidebar_settings"] = true
-		permissions["sidebar_modules"] = map[string]interface{}{
-			"admin": map[string]interface{}{
-				"setting": false, // 管理员不能访问系统设置
-			},
-		}
-	} else {
-		// 普通用户只能设置个人功能，不包含管理员区域
-		permissions["sidebar_settings"] = true
-		permissions["sidebar_modules"] = map[string]interface{}{
-			"admin": false, // 普通用户不能访问管理员区域
-		}
-	}
-
-	return permissions
-}
 func GetUserModels(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
 		id = c.GetInt("id")
 	}
-	// 用户仍须存在（不存在时按此前语义返回错误），但模型范围不再取自该
-	// 用户的 group，只取可用组配置。
+	// 用户仍须存在（不存在时按此前语义返回错误）；模型范围取全部启用
+	// 渠道的模型（与实际路由全通一致），不再按可用组配置过滤。
 	if _, err := model.GetUserCache(id); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	groups := setting.GetUserUsableGroupsCopy()
-	var models []string
-	for group := range groups {
-		for _, g := range model.GetGroupEnabledModels(group) {
-			if !common.StringsContains(models, g) {
-				models = append(models, g)
-			}
-		}
-	}
+	models := model.GetEnabledModels()
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -254,18 +204,12 @@ func GetUserModels(c *gin.Context) {
 }
 
 func UpdateSelf(c *gin.Context) {
-	// sidebar_modules 不属于 model.User 的字段，单独接收：用 *string 区分
-	// “请求里没传”（不碰 Setting 列）与“传了空串”（清空该项）。
-	var req struct {
-		model.User
-		SidebarModules *string `json:"sidebar_modules"`
-	}
-	err := common.DecodeJson(c.Request.Body, &req)
+	var user model.User
+	err := common.DecodeJson(c.Request.Body, &user)
 	if err != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	user := req.User
 	if user.Password == "" {
 		user.Password = "$I_LOVE_U" // make Validator happy :)
 	}
@@ -284,8 +228,8 @@ func UpdateSelf(c *gin.Context) {
 		user.Password = "" // rollback to what it should be
 		cleanUser.Password = ""
 	}
-	// 只有要求改密码时才校验原密码：不改密码的请求（如只存 sidebar_modules）
-	// 不带 original_password，无条件校验会以“原密码错误”拦住所有此类请求。
+	// 只有要求改密码时才校验原密码：不改密码的请求不带
+	// original_password，无条件校验会以“原密码错误”拦住所有此类请求。
 	var updatePassword bool
 	if user.Password != "" {
 		updatePassword, err = checkUpdatePassword(user.OriginalPassword, user.Password, cleanUser.Id)
@@ -293,18 +237,6 @@ func UpdateSelf(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-	}
-	// sidebar_modules：读当前 Setting，只替换这一项再写回，其余 Setting 字段原样保留。
-	if req.SidebarModules != nil {
-		currentUser, err := model.GetUserById(cleanUser.Id, false)
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
-		setting := currentUser.GetSetting()
-		setting.SidebarModules = *req.SidebarModules
-		currentUser.SetSetting(setting)
-		cleanUser.Setting = currentUser.Setting
 	}
 	if err := cleanUser.Update(updatePassword); err != nil {
 		common.ApiError(c, err)
@@ -338,27 +270,6 @@ func checkUpdatePassword(originalPassword string, newPassword string, userId int
 	}
 	updatePassword = true
 	return
-}
-
-func DeleteSelf(c *gin.Context) {
-	id := c.GetInt("id")
-	user, _ := model.GetUserById(id, false)
-
-	if user.Role == common.RoleRootUser {
-		common.ApiErrorI18n(c, i18n.MsgUserCannotDeleteRootUser)
-		return
-	}
-
-	err := model.DeleteUserById(id)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	recordUserSecurityAudit(c, id, "user.account_delete", map[string]any{"username": user.Username, "id": id})
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
 }
 
 type UpdateUserSettingRequest struct {
@@ -462,8 +373,8 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	// 从现有配置出发按字段合并：只改通知设置管理的字段，请求不管理
-	// 的字段（SidebarModules、Language）原样保留，避免保存一次通知
-	// 设置就清空之前存好的侧栏/语言配置。
+	// 的字段（Language）原样保留，避免保存一次通知
+	// 设置就清空之前存好的语言配置。
 	settings := existingSettings
 	settings.NotifyType = req.NotificationType
 	settings.UpstreamModelUpdateNotifyEnabled = upstreamModelUpdateNotifyEnabled

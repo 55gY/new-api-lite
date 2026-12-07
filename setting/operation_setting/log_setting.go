@@ -9,20 +9,16 @@ import (
 
 const LogMaxRangeDaysOptionKey = "log_setting.max_range_days"
 
-// LogSetting limits how far regular users can reach into usage logs.
+// LogSetting limits how far back usage-log searches and exports can reach.
 // Mirrors upstream rc.44 #7774 (setting/operation_setting/log_setting.go).
 type LogSetting struct {
-	// UserExportEnabled lets regular users export their own usage logs.
-	// Administrators can always export.
-	UserExportEnabled bool `json:"user_export_enabled"`
 	// MaxRangeDays is the longest time range a user can search in their logs
 	// and dashboard, and the longest range any export can cover.
 	MaxRangeDays int `json:"max_range_days"`
 }
 
 var logSetting = LogSetting{
-	UserExportEnabled: true,
-	MaxRangeDays:      365,
+	MaxRangeDays: 365,
 }
 
 func init() {
